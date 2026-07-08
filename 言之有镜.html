@@ -1,0 +1,2276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>言之有镜 SpeakMirror · 你的 AI 口语教练</title>
+<meta name="description" content="打开网页，对着麦克风说一段话，AI 当场告诉你说得怎么样。零配置、即开即用。" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700;900&family=Noto+Sans+SC:wght@300;400;500;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --ink:#1a1f2e;          /* 调浅：深蓝灰底 */
+  --ink-2:#1f2638;        /* 次级深底 */
+  --panel:#242b3d;        /* 卡片 */
+  --panel-2:#2a3346;      /* 卡片次级 */
+  --line:rgba(255,255,255,.12);
+  --line-2:rgba(255,255,255,.18);
+  --text:#f0f4f9;
+  --text-dim:#a8b5cc;
+  --text-mute:#788196;
+  --gold:#f5c563;         /* 提亮：明亮金色 */
+  --gold-soft:#ffdb7d;
+  --warm:#ff9966;         /* 提亮：活力橙 */
+  --good:#6dd6a0;
+  --bad:#ff6b7a;
+  --blue:#6eb1f5;
+  --radius:16px;
+  --radius-sm:10px;
+  --shadow:0 18px 50px -18px rgba(0,0,0,.5);
+  --shadow-soft:0 10px 30px -14px rgba(0,0,0,.4);
+  --serif:'Noto Serif SC','Fraunces',serif;
+  --sans:'Noto Sans SC',system-ui,-apple-system,sans-serif;
+  --mono:'Space Grotesk','Noto Sans SC',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:var(--sans);
+  color:var(--text);
+  background:
+    radial-gradient(1100px 600px at 78% -8%, rgba(245,197,99,.14), transparent 60%),
+    radial-gradient(900px 500px at 8% 4%, rgba(110,177,245,.12), transparent 55%),
+    var(--ink);
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+/* 细微噪点纹理 */
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.035;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ============ 全页背景氛围层（填充 .wrap 之外的视口两侧留白） ============ */
+.ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.ambient i{position:absolute;display:block}
+/* 左右两条竖向引导线，呼吸式流光 */
+.ambient .rail{top:0;bottom:0;width:1px;background:linear-gradient(180deg,transparent,rgba(255,255,255,.07) 18%,rgba(255,255,255,.07) 82%,transparent)}
+.ambient .rail.l{left:max(28px,calc(50vw - 660px))}
+.ambient .rail.r{right:max(28px,calc(50vw - 660px))}
+.ambient .rail::after{content:"";position:absolute;left:-1px;width:3px;height:120px;border-radius:3px;
+  background:linear-gradient(180deg,transparent,var(--gold),transparent);opacity:.55;filter:blur(1px);
+  animation:rail-run 11s linear infinite}
+.ambient .rail.r::after{background:linear-gradient(180deg,transparent,var(--blue),transparent);animation-duration:14s;animation-delay:-5s}
+@keyframes rail-run{0%{top:-15%}100%{top:115%}}
+/* 漂浮在两侧留白的发光球 */
+.ambient .ob{border-radius:50%;filter:blur(70px);animation:orb-pulse 12s ease-in-out infinite}
+.ambient .ob.o1{width:300px;height:300px;top:34%;left:-90px;background:radial-gradient(circle,rgba(245,197,99,.16),transparent 70%)}
+.ambient .ob.o2{width:340px;height:340px;top:60%;right:-110px;background:radial-gradient(circle,rgba(110,177,245,.15),transparent 70%);animation-delay:-6s}
+.ambient .ob.o3{width:260px;height:260px;top:88%;left:8%;background:radial-gradient(circle,rgba(255,153,102,.12),transparent 70%);animation-delay:-3s}
+/* 侧边漂浮的小几何 */
+.ambient .gm{opacity:.16;animation:drift-y 24s ease-in-out infinite}
+.ambient .gm.g1{top:20%;left:3%;width:64px;height:64px;border-radius:50%;border:2px solid var(--gold)}
+.ambient .gm.g2{top:48%;right:3.5%;width:54px;height:54px;border-radius:14px;border:2px solid var(--blue);animation-duration:30s}
+.ambient .gm.g3{top:72%;left:5%;width:0;height:0;border-left:32px solid transparent;border-right:32px solid transparent;border-bottom:56px solid var(--warm);opacity:.1;animation-duration:27s}
+.ambient .gm.g4{top:14%;right:6%;width:110px;height:110px;border-radius:50%;border:1.5px dashed rgba(110,177,245,.4);opacity:.12;animation:spin-slow 46s linear infinite}
+.ambient .gm.g5{top:64%;left:2.5%;width:10px;height:10px;border-radius:50%;background:var(--gold);box-shadow:0 0 14px 3px rgba(245,197,99,.5);opacity:.5;animation-duration:18s}
+.ambient .gm.g6{top:36%;right:2.5%;width:9px;height:9px;border-radius:50%;background:var(--blue);box-shadow:0 0 14px 3px rgba(110,177,245,.5);opacity:.5;animation-duration:21s}
+@keyframes drift-y{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-46px) rotate(8deg)}}
+@keyframes spin-slow{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@media(max-width:1024px){.ambient .gm,.ambient .ob.o1,.ambient .ob.o3{display:none}}
+@media(prefers-reduced-motion:reduce){.ambient *{animation:none!important}}
+.wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:0 24px}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+::selection{background:rgba(232,184,115,.3)}
+
+/* ============ 顶栏 ============ */
+header.topbar{
+  position:sticky;top:0;z-index:50;
+  backdrop-filter:blur(14px);
+  background:linear-gradient(180deg,rgba(12,16,24,.82),rgba(12,16,24,.55));
+  border-bottom:1px solid var(--line);
+}
+.topbar-inner{display:flex;align-items:center;justify-content:space-between;height:66px}
+.brand{display:flex;align-items:center;gap:12px;cursor:pointer}
+.brand .logo{
+  width:38px;height:38px;border-radius:11px;flex:none;
+  background:linear-gradient(145deg,#2a3245,#161d2d);
+  border:1px solid var(--line-2);
+  display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+}
+.brand .logo svg{width:22px;height:22px}
+.brand .name{font-family:var(--serif);font-weight:700;font-size:19px;letter-spacing:.5px}
+.brand .name b{color:var(--gold)}
+.brand .en{font-family:var(--mono);font-size:11px;color:var(--text-mute);letter-spacing:1.5px;margin-top:-3px}
+.nav{display:flex;align-items:center;gap:6px}
+.nav button{
+  padding:8px 14px;border-radius:10px;font-size:14px;color:var(--text-dim);
+  transition:.2s;display:flex;align-items:center;gap:7px;
+}
+.nav button:hover{color:var(--text);background:rgba(255,255,255,.05)}
+.nav button.active{color:var(--gold);background:rgba(232,184,115,.1)}
+.nav svg{width:16px;height:16px}
+
+.privacy-pill{
+  display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-dim);
+  padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:rgba(127,209,168,.06);
+}
+.privacy-pill svg{width:14px;height:14px;color:var(--good)}
+
+/* ============ 视图切换 ============ */
+.view{display:none}
+.view.active{display:block;animation:view-in .38s cubic-bezier(.25,.8,.25,1) both}
+@keyframes view-in{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.view.active{animation:none}}
+@keyframes fade{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* ============ 首页 ============ */
+.hero{padding:84px 0 48px;text-align:center;position:relative}
+.hero .eyebrow{
+  display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;
+  letter-spacing:2px;color:var(--gold);text-transform:uppercase;
+  padding:7px 16px;border:1px solid rgba(232,184,115,.28);border-radius:999px;margin-bottom:28px;
+  background:rgba(232,184,115,.05);
+}
+.hero h1{
+  font-family:var(--serif);font-weight:900;font-size:clamp(38px,6.2vw,76px);line-height:1.08;
+  letter-spacing:1px;margin-bottom:22px;
+}
+.hero h1 .grad{
+  background:linear-gradient(100deg,var(--gold-soft),var(--warm) 55%,var(--gold));
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}
+.hero p.sub{font-size:clamp(15px,1.7vw,19px);color:var(--text-dim);max-width:620px;margin:0 auto 14px}
+.hero p.sub b{color:var(--text)}
+.hero .privacy-line{font-size:13.5px;color:var(--text-mute);margin-top:18px;display:inline-flex;gap:8px;align-items:center}
+.hero .demo-row{margin-top:20px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.hero .privacy-line svg{width:15px;height:15px;color:var(--good)}
+
+/* 动态装饰物 */
+.floating-decorations{position:absolute;inset:-10% -5%;overflow:visible;pointer-events:none;z-index:0}
+.float-shape{position:absolute;opacity:.18;animation:float-drift 20s ease-in-out infinite;will-change:transform}
+.float-shape.circle{width:120px;height:120px;border-radius:50%;border:2px solid var(--gold)}
+.float-shape.square{width:100px;height:100px;border-radius:22px;border:2px solid var(--blue)}
+.float-shape.triangle{width:0;height:0;border-left:55px solid transparent;border-right:55px solid transparent;border-bottom:95px solid;border-bottom-color:var(--warm);opacity:.12}
+.float-shape.ring{width:160px;height:160px;border-radius:50%;border:1.5px dashed rgba(110,177,245,.5);opacity:.12;animation:float-spin 40s linear infinite}
+.float-shape.dot{width:14px;height:14px;border-radius:50%;background:var(--gold);box-shadow:0 0 16px 4px rgba(245,197,99,.5);opacity:.5}
+.float-shape.plus{width:34px;height:34px;opacity:.3;background:
+  linear-gradient(var(--good),var(--good)) center/100% 2px no-repeat,
+  linear-gradient(var(--good),var(--good)) center/2px 100% no-repeat}
+.float-shape:nth-child(1){top:8%;left:4%;animation-duration:18s;animation-delay:0s}
+.float-shape:nth-child(2){top:62%;right:7%;animation-duration:23s;animation-delay:-5s}
+.float-shape:nth-child(3){top:26%;right:13%;animation-duration:26s;animation-delay:-10s}
+.float-shape:nth-child(4){top:54%;left:9%;animation-delay:-3s}
+.float-shape:nth-child(5){top:16%;right:32%;animation-duration:15s;animation-delay:-7s}
+.float-shape:nth-child(6){top:74%;left:34%;animation-duration:19s;animation-delay:-12s}
+.float-shape:nth-child(7){top:40%;left:2%;animation-duration:21s;animation-delay:-2s}
+/* 发光光斑：缓慢呼吸 */
+.glow-orb{position:absolute;border-radius:50%;filter:blur(60px);pointer-events:none;animation:orb-pulse 9s ease-in-out infinite}
+.glow-orb.a{width:340px;height:340px;top:-60px;left:-40px;background:radial-gradient(circle,rgba(245,197,99,.22),transparent 70%)}
+.glow-orb.b{width:300px;height:300px;bottom:-80px;right:-30px;background:radial-gradient(circle,rgba(110,177,245,.2),transparent 70%);animation-delay:-4.5s}
+@keyframes float-drift{
+  0%,100%{transform:translate(0,0) rotate(0deg)}
+  25%{transform:translate(24px,-34px) rotate(6deg)}
+  50%{transform:translate(-18px,-56px) rotate(-4deg)}
+  75%{transform:translate(28px,-24px) rotate(5deg)}
+}
+@keyframes float-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes orb-pulse{0%,100%{transform:scale(1);opacity:.8}50%{transform:scale(1.18);opacity:1}}
+@media(prefers-reduced-motion:reduce){.float-shape,.glow-orb{animation:none}}
+.hero>*{position:relative;z-index:1}
+
+.section-label{
+  display:flex;align-items:center;gap:14px;
+  text-align:center;font-family:var(--mono);font-size:12px;letter-spacing:3px;color:var(--text-mute);
+  text-transform:uppercase;margin:64px 0 6px;
+}
+.section-label::before,.section-label::after{
+  content:"";flex:1;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.12));
+}
+.section-label::before{background:linear-gradient(90deg,transparent,rgba(255,255,255,.12));}
+.section-label::after{background:linear-gradient(90deg,rgba(255,255,255,.12),transparent);}
+.section-title{text-align:center;font-family:var(--serif);font-weight:700;font-size:30px;margin-bottom:40px}
+
+.scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-bottom:30px}
+.scene-card{
+  position:relative;padding:34px 28px 30px;border-radius:var(--radius);
+  background:linear-gradient(165deg,var(--panel),var(--ink-2));
+  border:2px solid var(--line);overflow:hidden;cursor:pointer;
+  transition:transform .3s cubic-bezier(.2,.7,.2,1),border-color .3s,box-shadow .3s;
+  box-shadow:0 4px 12px -4px rgba(0,0,0,.3);
+}
+.scene-card::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(420px 180px at 70% -20%,rgba(245,197,99,.2),transparent 70%);
+  opacity:0;transition:.3s;
+}
+.scene-card:hover{
+  transform:translateY(-10px) scale(1.02);
+  border-color:var(--gold);
+  box-shadow:0 20px 40px -12px rgba(245,197,99,.3), 0 0 0 1px var(--gold) inset;
+}
+.scene-card:hover::after{opacity:1}
+.scene-card .ic{
+  width:60px;height:60px;border-radius:16px;display:grid;place-items:center;margin-bottom:20px;
+  background:linear-gradient(150deg,rgba(245,197,99,.22),rgba(245,197,99,.06));
+  border:1.5px solid rgba(245,197,99,.35);
+  transition:.3s;
+}
+.scene-card:hover .ic{
+  transform:scale(1.08);
+  background:linear-gradient(150deg,rgba(245,197,99,.3),rgba(245,197,99,.1));
+  box-shadow:0 8px 20px -8px rgba(245,197,99,.4);
+}
+.scene-card .ic svg{width:28px;height:28px;color:var(--gold)}
+.scene-card h3{font-family:var(--serif);font-weight:700;font-size:22px;margin-bottom:8px;transition:.3s}
+.scene-card:hover h3{color:var(--gold-soft)}
+.scene-card p{font-size:14px;color:var(--text-dim);min-height:44px}
+.scene-card .go{
+  margin-top:20px;display:inline-flex;align-items:center;gap:8px;
+  padding:10px 20px;border-radius:999px;
+  color:var(--ink);font-size:15px;font-weight:700;letter-spacing:.5px;
+  background:linear-gradient(100deg,var(--gold-soft),var(--gold));
+  box-shadow:0 8px 22px -8px rgba(245,197,99,.6);
+  transition:transform .3s,box-shadow .3s,filter .3s;
+}
+.scene-card:hover .go{
+  transform:translateY(-2px);filter:brightness(1.08);
+  box-shadow:0 12px 28px -8px rgba(245,197,99,.8);
+}
+.scene-card .go svg{width:17px;height:17px;transition:transform .3s}
+.scene-card:hover .go svg{transform:translateX(6px)}
+
+.feature-row{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:8px 0 30px}
+/* 四步之间的流动连接线 */
+.feature-row::before{content:"";position:absolute;top:50%;left:6%;right:6%;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(245,197,99,.28),rgba(110,177,245,.28),transparent);
+  z-index:0}
+.feature-row::after{content:"";position:absolute;top:calc(50% - 3px);left:6%;width:7px;height:7px;border-radius:50%;
+  background:var(--gold);box-shadow:0 0 12px 3px rgba(245,197,99,.6);z-index:0;
+  animation:flow-x 7s ease-in-out infinite}
+@keyframes flow-x{0%{left:6%;opacity:0}10%{opacity:1}90%{opacity:1}100%{left:93%;opacity:0}}
+.feature{position:relative;z-index:1;padding:22px;border-radius:var(--radius-sm);
+  background:linear-gradient(165deg,rgba(255,255,255,.045),rgba(255,255,255,.015));
+  border:1px solid var(--line);
+  transition:transform .3s cubic-bezier(.2,.7,.2,1),border-color .3s,box-shadow .3s,background .3s}
+.feature:hover{transform:translateY(-6px);border-color:rgba(245,197,99,.5);
+  box-shadow:0 16px 32px -16px rgba(245,197,99,.35);
+  background:linear-gradient(165deg,rgba(245,197,99,.08),rgba(255,255,255,.02))}
+.feature .n{font-family:var(--mono);font-size:22px;font-weight:700;color:var(--gold);margin-bottom:10px;
+  letter-spacing:1px;line-height:1}
+.feature h4{font-size:15px;margin-bottom:6px}
+.feature p{font-size:13px;color:var(--text-mute)}
+@media(prefers-reduced-motion:reduce){.feature-row::after{animation:none;display:none}}
+
+/* ============ 通用按钮 ============ */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  padding:13px 26px;border-radius:12px;font-size:15px;font-weight:500;transition:.22s;white-space:nowrap;
+}
+.btn svg{width:18px;height:18px}
+.btn-primary{background:linear-gradient(135deg,var(--gold),var(--warm));color:#231708;box-shadow:0 10px 26px -10px rgba(232,184,115,.6);font-weight:700}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 16px 34px -12px rgba(232,184,115,.7)}
+.btn-primary:active{transform:translateY(0)}
+.btn-ghost{border:1px solid var(--line-2);color:var(--text-dim);background:rgba(255,255,255,.02)}
+.btn-ghost:hover{color:var(--text);border-color:var(--gold);background:rgba(232,184,115,.06)}
+.btn-danger{background:linear-gradient(135deg,#e98080,#d96363);color:#fff;font-weight:600;box-shadow:0 10px 26px -10px rgba(233,128,128,.6)}
+.btn-danger:hover{transform:translateY(-2px)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none!important;box-shadow:none}
+
+/* ============ 练习区 ============ */
+.practice-grid{display:grid;grid-template-columns:1fr 1.05fr;gap:26px;padding:40px 0 60px;align-items:start}
+.panel{background:linear-gradient(165deg,var(--panel),var(--ink-2));border:1px solid var(--line);border-radius:var(--radius);padding:28px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.panel-head .tag{font-family:var(--mono);font-size:11px;letter-spacing:2px;color:var(--text-mute);text-transform:uppercase}
+.scene-name{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--gold);padding:5px 12px;border:1px solid rgba(232,184,115,.25);border-radius:999px}
+.scene-name svg{width:14px;height:14px}
+.prompt-box{background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:var(--radius-sm);padding:26px 24px;margin-bottom:18px;position:relative}
+.prompt-box .label{font-family:var(--mono);font-size:11px;letter-spacing:2px;color:var(--gold);text-transform:uppercase;margin-bottom:12px}
+.prompt-box .q{font-family:var(--serif);font-weight:500;font-size:24px;line-height:1.5}
+.prompt-box .hint{font-size:13px;color:var(--text-mute);margin-top:12px}
+.prompt-actions{display:flex;gap:10px;margin-bottom:22px}
+.prompt-actions .btn{padding:9px 16px;font-size:13.5px}
+
+.timer-wrap{display:flex;align-items:center;gap:22px;margin-bottom:22px}
+.timer-ring{position:relative;width:120px;height:120px;flex:none}
+.timer-ring svg{transform:rotate(-90deg);width:120px;height:120px}
+.timer-ring .bg{fill:none;stroke:rgba(255,255,255,.08);stroke-width:9}
+.timer-ring .fg{fill:none;stroke:var(--gold);stroke-width:9;stroke-linecap:round;transition:stroke-dashoffset .9s linear,stroke .4s}
+.timer-ring .num{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:26px;letter-spacing:1px}
+.timer-meta{font-size:13.5px;color:var(--text-dim)}
+.timer-meta .state{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--text);margin-bottom:6px;font-weight:500}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--text-mute);flex:none}
+.dot.live{background:var(--bad);box-shadow:0 0 0 0 rgba(233,128,128,.6);animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(233,128,128,.55)}70%{box-shadow:0 0 0 12px rgba(233,128,128,0)}100%{box-shadow:0 0 0 0 rgba(233,128,128,0)}}
+
+.rec-actions{display:flex;gap:12px}
+.rec-actions .btn{flex:1}
+
+.fallback{margin-top:22px;border-top:1px dashed var(--line);padding-top:20px}
+.fallback summary{cursor:pointer;font-size:13.5px;color:var(--text-dim);list-style:none;display:flex;align-items:center;gap:8px}
+.fallback summary::-webkit-details-marker{display:none}
+.fallback summary svg{width:15px;height:15px}
+.fallback textarea{width:100%;margin-top:14px;min-height:120px;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:var(--radius-sm);padding:14px;color:var(--text);font-family:var(--sans);font-size:14px;resize:vertical}
+.fallback textarea:focus{outline:none;border-color:var(--gold)}
+.fallback .btn{margin-top:12px}
+
+.warn-banner{background:rgba(233,128,128,.1);border:1px solid rgba(233,128,128,.3);color:#f3b4b4;font-size:13px;padding:12px 16px;border-radius:var(--radius-sm);margin-bottom:18px;display:flex;gap:10px;align-items:flex-start}
+.warn-banner svg{width:17px;height:17px;flex:none;margin-top:1px}
+
+/* 实时指标看板 */
+.metrics-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}
+.metric{
+  position:relative;background:linear-gradient(160deg,var(--panel-2),var(--ink-2));
+  border:1px solid var(--line);border-radius:var(--radius-sm);padding:22px 20px;overflow:hidden;transition:.25s;
+}
+.metric .mlabel{font-size:13px;color:var(--text-dim);display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.metric .mlabel svg{width:15px;height:15px;color:var(--gold)}
+.metric .mval{font-family:var(--mono);font-weight:700;font-size:38px;line-height:1;letter-spacing:.5px}
+.metric .munit{font-size:14px;color:var(--text-mute);font-family:var(--sans);font-weight:400;margin-left:4px}
+.metric .msub{font-size:12px;color:var(--text-mute);margin-top:8px}
+.metric.flash{border-color:var(--gold);box-shadow:0 0 0 1px rgba(232,184,115,.4) inset}
+.metric .bar{height:5px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:12px;overflow:hidden}
+.metric .bar i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,var(--gold),var(--warm));transition:width .5s}
+
+.live-transcript{background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:var(--radius-sm);padding:18px;min-height:120px;max-height:200px;overflow-y:auto;font-size:15px;line-height:1.8;color:var(--text-dim)}
+.live-transcript .interim{color:var(--text-mute);opacity:.7}
+.live-transcript .ph{color:var(--text-mute);font-size:14px}
+.live-transcript .fil{color:var(--warm);font-weight:600}
+
+/* ============ 报告区 ============ */
+.report-head{padding:44px 0 8px;text-align:center}
+.report-head .tag{font-family:var(--mono);font-size:12px;letter-spacing:3px;color:var(--gold);text-transform:uppercase}
+.report-head h2{font-family:var(--serif);font-weight:900;font-size:clamp(30px,4vw,46px);margin:12px 0 6px}
+.report-head .meta{font-size:14px;color:var(--text-mute)}
+.report-card{
+  background:linear-gradient(170deg,var(--panel),var(--ink-2));border:1px solid var(--line);
+  border-radius:22px;padding:38px;margin:30px 0;box-shadow:var(--shadow);position:relative;overflow:hidden;
+}
+.report-card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--gold),var(--warm),transparent)}
+/* 报告卡入场动效：依次淡入上浮，克制有质感 */
+#view-report.active .report-card{animation:cardRise .7s cubic-bezier(.2,.7,.2,1) both}
+#view-report.active .report-card:nth-of-type(1){animation-delay:.05s}
+#view-report.active .report-card:nth-of-type(2){animation-delay:.18s}
+@keyframes cardRise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#view-report.active .report-card{animation:none}}
+.score-hero{display:grid;grid-template-columns:300px 1fr;gap:40px;align-items:center;margin-bottom:34px}
+.overall{text-align:center}
+.report-privacy{margin-top:14px;display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--text-mute);padding:7px 14px;border:1px solid var(--line);border-radius:999px;background:rgba(127,209,168,.06)}
+.report-privacy svg{width:14px;height:14px;color:var(--good)}
+.overall .of{font-size:15px;color:var(--text-mute);margin-top:4px}
+.overall .verdict{margin-top:14px;font-family:var(--serif);font-size:20px;font-weight:700;color:var(--gold)}
+.radar-box{position:relative;height:300px}
+.dims{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:6px}
+.dim{background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:var(--radius-sm);padding:16px;text-align:center}
+.dim .dn{font-size:13px;color:var(--text-dim);margin-bottom:8px}
+.dim .dv{font-family:var(--mono);font-weight:700;font-size:30px}
+
+.report-sec{margin-top:34px}
+.report-sec h3{font-family:var(--serif);font-weight:700;font-size:20px;margin-bottom:16px;display:flex;align-items:center;gap:10px}
+.report-sec h3 svg{width:20px;height:20px;color:var(--gold)}
+.stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:8px}
+.stat{background:rgba(0,0,0,.2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:16px 18px}
+.stat .sl{font-size:12.5px;color:var(--text-mute);margin-bottom:6px}
+.stat .sv{font-family:var(--mono);font-weight:700;font-size:24px}
+.stat .sv small{font-size:13px;color:var(--text-mute);font-family:var(--sans);font-weight:400}
+
+.transcript-box{background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:var(--radius-sm);padding:24px;font-size:16px;line-height:2.05;color:var(--text)}
+.transcript-box mark{background:rgba(232,155,107,.22);color:var(--gold-soft);padding:1px 7px;border-radius:6px;font-weight:600;border:1px solid rgba(232,155,107,.3)}
+.transcript-box .legend{font-size:13px;color:var(--text-mute);margin-top:18px;padding-top:14px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.transcript-box .legend mark{font-size:12px}
+
+.advice-list{display:flex;flex-direction:column;gap:14px}
+.advice{display:flex;gap:16px;background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:var(--radius-sm);padding:20px 22px;transition:.25s}
+.advice:hover{border-color:var(--line-2);background:rgba(232,184,115,.04)}
+.advice .idx{font-family:var(--serif);font-weight:900;font-size:26px;color:var(--gold);line-height:1;flex:none;width:34px}
+.advice .body strong{display:block;font-size:15.5px;margin-bottom:5px;color:var(--text)}
+.advice .body p{font-size:14px;color:var(--text-dim)}
+/* AI 流式逐条出现 */
+.advice.streaming-in{animation:adviceRise .45s cubic-bezier(.2,.7,.2,1) both}
+@keyframes adviceRise{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.advice .body p .caret{display:inline-block;width:7px;height:1.05em;vertical-align:-2px;margin-left:1px;background:var(--gold);border-radius:1px;animation:caretBlink .9s step-end infinite}
+@keyframes caretBlink{50%{opacity:0}}
+.advice-thinking{display:flex;align-items:center;gap:12px;padding:18px 22px;color:var(--gold);font-size:14px}
+.advice-thinking .dots{display:inline-flex;gap:5px}
+.advice-thinking .dots i{width:7px;height:7px;border-radius:50%;background:var(--gold);opacity:.4;animation:thinkDot 1.2s ease-in-out infinite}
+.advice-thinking .dots i:nth-child(2){animation-delay:.2s}
+.advice-thinking .dots i:nth-child(3){animation-delay:.4s}
+@keyframes thinkDot{0%,100%{opacity:.3;transform:translateY(0)}50%{opacity:1;transform:translateY(-4px)}}
+@media(prefers-reduced-motion:reduce){.advice.streaming-in{animation:none}.advice .body p .caret{animation:none}.advice-thinking .dots i{animation:none}}
+.advice-src{font-size:12.5px;color:var(--text-mute);margin-top:14px;display:flex;align-items:center;gap:8px}
+.advice-src svg{width:14px;height:14px}
+.advice-src .ai{color:var(--gold)}
+
+.ai-loading{display:flex;align-items:center;gap:8px;color:var(--gold);font-size:13px}
+.ai-loading svg{width:16px;height:16px;animation:spin 1.2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.deep-result{margin-top:14px}
+
+
+.report-foot{display:flex;justify-content:center;gap:14px;margin:8px 0 70px;flex-wrap:wrap}
+.save-hint{display:flex;align-items:flex-start;gap:9px;max-width:760px;margin:18px auto 4px;padding:12px 16px;border-radius:10px;font-size:13.5px;line-height:1.65;color:var(--text-mute);background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}
+.save-hint svg{width:17px;height:17px;flex:none;margin-top:1px;color:var(--text-mute)}
+.save-hint b{color:var(--text)}
+.save-hint.saved{color:#9fdcb0;background:rgba(80,200,120,.08);border-color:rgba(80,200,120,.22)}
+.save-hint.saved svg{color:#6fd08a}
+.save-hint.saved b{color:#cfeed8}
+
+/* ============ 历史区 ============ */
+.history-head{padding:44px 0 30px;display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px}
+.history-head h2{font-family:var(--serif);font-weight:900;font-size:clamp(28px,4vw,42px)}
+.history-head p{color:var(--text-dim);font-size:14.5px;margin-top:6px}
+.progress-panel{background:linear-gradient(165deg,var(--panel),var(--ink-2));border:1px solid var(--line);border-radius:var(--radius);padding:28px;margin-bottom:26px}
+.progress-panel h3{font-family:var(--serif);font-weight:700;font-size:18px;margin-bottom:6px}
+.progress-panel .sub{font-size:13px;color:var(--text-mute);margin-bottom:18px}
+.curve-box{height:280px;position:relative}
+.records{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;padding-bottom:70px}
+.rec-card{background:linear-gradient(165deg,var(--panel),var(--ink-2));border:1px solid var(--line);border-radius:var(--radius-sm);padding:22px;cursor:pointer;transition:.25s;position:relative}
+.rec-card:hover{transform:translateY(-4px);border-color:var(--gold);box-shadow:var(--shadow-soft)}
+.rec-card .top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+.rec-card .scn{font-size:13px;color:var(--gold);display:inline-flex;align-items:center;gap:7px}
+.rec-card .scn svg{width:14px;height:14px}
+.rec-card .date{font-size:12px;color:var(--text-mute);font-family:var(--mono)}
+.rec-card .score{font-family:var(--serif);font-weight:900;font-size:42px;line-height:1}
+.rec-card .score small{font-size:14px;color:var(--text-mute);font-family:var(--sans);font-weight:400}
+.rec-card .mini{display:flex;gap:16px;margin-top:14px;font-size:12px;color:var(--text-dim)}
+.rec-card .mini b{font-family:var(--mono);color:var(--text);font-weight:700}
+.rec-card .del{position:absolute;top:14px;right:14px;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:var(--text-mute);opacity:0;transition:.2s}
+.rec-card:hover .del{opacity:1}
+.rec-card .del:hover{background:rgba(233,128,128,.15);color:var(--bad)}
+.rec-card .del svg{width:15px;height:15px}
+
+.empty{text-align:center;padding:70px 20px;color:var(--text-mute)}
+.empty svg{width:54px;height:54px;color:var(--text-mute);opacity:.5;margin-bottom:18px}
+.empty h3{font-family:var(--serif);font-size:20px;color:var(--text-dim);margin-bottom:8px}
+.empty p{font-size:14px;margin-bottom:22px}
+
+/* ============ 弹窗：设置 / 场景就绪 ============ */
+.modal-mask{position:fixed;inset:0;z-index:100;background:rgba(6,9,14,.72);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:24px;animation:fade .25s both}
+.modal-mask.show{display:flex}
+.modal{width:100%;max-width:520px;background:linear-gradient(170deg,var(--panel),var(--ink-2));border:1px solid var(--line-2);border-radius:20px;padding:32px;box-shadow:var(--shadow);max-height:90vh;overflow-y:auto}
+.modal h3{font-family:var(--serif);font-weight:700;font-size:23px;margin-bottom:8px}
+.modal .desc{font-size:14px;color:var(--text-dim);margin-bottom:22px}
+.field{margin-bottom:18px}
+.field label{display:block;font-size:13px;color:var(--text-dim);margin-bottom:8px}
+.field input{width:100%;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:10px;padding:12px 14px;color:var(--text);font-family:var(--sans);font-size:14px}
+.field input:focus{outline:none;border-color:var(--gold)}
+.field select{width:100%;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:10px;padding:12px 14px;color:var(--text);font-family:var(--sans);font-size:14px;cursor:pointer}
+.field select:focus{outline:none;border-color:var(--gold)}
+.field .tip code{background:rgba(232,184,115,.1);color:var(--gold-soft);padding:1px 6px;border-radius:5px;font-size:11.5px}
+.model-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.privacy-note{display:flex;gap:10px;align-items:flex-start;background:rgba(127,209,168,.07);border:1px solid rgba(127,209,168,.2);border-radius:12px;padding:14px 16px;margin:6px 0 4px;font-size:12.5px;color:var(--text-dim);line-height:1.6}
+.privacy-note svg{width:18px;height:18px;flex:none;margin-top:1px;color:var(--good)}
+.privacy-note b{color:var(--good)}
+@media(max-width:560px){.model-grid{grid-template-columns:1fr}}
+.field .tip{font-size:12px;color:var(--text-mute);margin-top:7px;display:flex;gap:7px;align-items:flex-start;line-height:1.5}
+.field .tip svg{width:14px;height:14px;flex:none;margin-top:2px;color:var(--good)}
+.modal-actions{display:flex;gap:12px;justify-content:flex-end;margin-top:26px}
+.modal-actions .btn{padding:11px 22px}
+
+/* Toast */
+.toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(20px);z-index:200;background:var(--panel-2);border:1px solid var(--line-2);color:var(--text);padding:13px 22px;border-radius:12px;font-size:14px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.3s;display:flex;align-items:center;gap:10px}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast svg{width:17px;height:17px;color:var(--good)}
+
+footer.foot{border-top:1px solid var(--line);padding:30px 0;text-align:center;font-size:13px;color:var(--text-mute)}
+footer.foot b{color:var(--text-dim)}
+
+/* ============ 响应式 ============ */
+@media(max-width:900px){
+  .practice-grid{grid-template-columns:1fr}
+  .scenes{grid-template-columns:1fr}
+  .feature-row{grid-template-columns:1fr 1fr}
+  .score-hero{grid-template-columns:1fr;gap:24px}
+  .dims,.stat-row{grid-template-columns:1fr 1fr}
+  .nav .nav-text{display:none}
+  .privacy-pill{display:none}
+}
+@media(max-width:560px){
+  .wrap{padding:0 16px}
+  .metrics-grid{grid-template-columns:1fr 1fr}
+  .report-card{padding:24px 18px}
+  .overall .big{font-size:64px}
+}
+</style>
+</head>
+<body>
+
+<div class="ambient" aria-hidden="true">
+  <i class="rail l"></i>
+  <i class="rail r"></i>
+  <i class="ob o1"></i>
+  <i class="ob o2"></i>
+  <i class="ob o3"></i>
+  <i class="gm g1"></i>
+  <i class="gm g2"></i>
+  <i class="gm g3"></i>
+  <i class="gm g4"></i>
+  <i class="gm g5"></i>
+  <i class="gm g6"></i>
+</div>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand" onclick="App.go('home')">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#e8b873" stroke-width="1.8"><path d="M12 19v-1a7 7 0 0 0-7-7H4M12 19v-1a7 7 0 0 1 7-7h1" stroke-linecap="round"/><circle cx="12" cy="6" r="3"/><path d="M9 13l3 3 3-3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <div class="name">言之有<b>镜</b></div>
+        <div class="en">SPEAKMIRROR</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <button data-nav="home" class="active" onclick="App.go('home')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5z" stroke-linejoin="round"/></svg>
+        <span class="nav-text">首页</span>
+      </button>
+      <button data-nav="history" onclick="App.go('history')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 4v4h4M12 8v4l3 2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="nav-text">我的进步</span>
+      </button>
+      <button onclick="App.openSettings()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 2.6 14H2.5a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 7a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10 2.6V2.5a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7h.1a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.1.9z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="nav-text">设置</span>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main>
+<!-- ========== 首页 ========== -->
+<section id="view-home" class="view active">
+  <div class="wrap">
+    <div class="hero">
+      <div class="floating-decorations">
+        <div class="float-shape circle"></div>
+        <div class="float-shape square"></div>
+        <div class="float-shape triangle"></div>
+        <div class="float-shape ring"></div>
+        <div class="float-shape dot"></div>
+        <div class="float-shape plus"></div>
+        <div class="float-shape dot"></div>
+        <div class="glow-orb a"></div>
+        <div class="glow-orb b"></div>
+      </div>
+      <span class="eyebrow">▸ 你的随身 AI 口语教练</span>
+      <h1>对着<span class="grad">镜子</span>说话<br/>它照出你<span class="grad">真实的样子</span></h1>
+      <p class="sub">面试准备、工作汇报、即兴发言，在这里练习你的口语表达。</p>
+      <p class="sub">对着麦克风说话，实时看到语速、停顿、口头禅指标。说完后生成完整分析报告，包含雷达图评分、转写高亮和改进建议。</p>
+      <div class="demo-row">
+        <button class="btn btn-ghost" id="btnDemoBad">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3l14 9-14 9V3z" stroke-linejoin="round"/></svg>
+          查看示例报告
+        </button>
+      </div>
+    </div>
+
+    <div class="section-label">选一个场景，开始练习</div>
+    <h2 class="section-title">今天想练点什么？</h2>
+    <div class="scenes" id="scenes"></div>
+
+    <div class="section-label">四步主线</div>
+    <h2 class="section-title">从开口到看见进步</h2>
+    <div class="feature-row">
+      <div class="feature"><div class="n">01</div><h4>选场景，给题目</h4><p>三种真实场景，进来就有题，点开始就录。</p></div>
+      <div class="feature"><div class="n">02</div><h4>边说边看指标</h4><p>语速、口头禅、停顿实时跳，一眼看见问题。</p></div>
+      <div class="feature"><div class="n">03</div><h4>出体检报告</h4><p>雷达图、转写高亮、三条能落地的建议。</p></div>
+      <div class="feature"><div class="n">04</div><h4>看自己变好</h4><p>本地存进度，一条曲线看清楚进步。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 练习区 ========== -->
+<section id="view-practice" class="view">
+  <div class="wrap practice-grid">
+    <!-- 左：题目 + 控制 -->
+    <div class="panel">
+      <div class="panel-head">
+        <span class="tag">PRACTICE · 练习</span>
+        <span class="scene-name" id="pScene"></span>
+      </div>
+      <div id="pWarn"></div>
+      <div class="prompt-box">
+        <div class="label">▸ 你的题目</div>
+        <div class="q" id="pPrompt">—</div>
+        <div class="hint" id="pHint">建议时长 60 秒。准备好后点「开始说」。</div>
+      </div>
+      <div class="prompt-actions">
+        <button class="btn btn-ghost" onclick="Practice.newPrompt()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 4v4h-4M21 12a9 9 0 0 1-15 6.7L3 16M3 20v-4h4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          换一题
+        </button>
+        <button class="btn btn-ghost" onclick="App.go('home')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 18l-6-6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          换场景
+        </button>
+      </div>
+
+      <div class="timer-wrap">
+        <div class="timer-ring">
+          <svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" id="ringFg" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
+          <div class="num" id="timerNum">0:00</div>
+        </div>
+        <div class="timer-meta">
+          <div class="state"><span class="dot" id="recDot"></span><span id="recState">待命中</span></div>
+          <div id="timerHint">点「开始说」启动麦克风，随时可停。</div>
+        </div>
+      </div>
+
+      <div class="rec-actions">
+        <button class="btn btn-primary" id="btnStart" onclick="Practice.start()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v3" stroke-linecap="round"/></svg>
+          开始说
+        </button>
+        <button class="btn btn-danger" id="btnStop" onclick="Practice.stop()" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+          停下，出报告
+        </button>
+      </div>
+
+      <details class="fallback" id="fallbackBox">
+        <summary>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h10" stroke-linecap="round"/></svg>
+          不方便开口？直接粘贴一段文字也能分析
+        </summary>
+        <textarea id="pasteText" placeholder="把你想分析的稿子或一段发言粘贴到这里，例如：「嗯，大家好，那个，我今天主要就是说一下我们这个产品然后…」"></textarea>
+        <button class="btn btn-ghost" onclick="Practice.analyzePasted()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12l5 5L20 7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          分析这段文字
+        </button>
+      </details>
+    </div>
+
+    <!-- 右：实时指标 -->
+    <div class="panel">
+      <div class="panel-head">
+        <span class="tag">LIVE · 实时指标</span>
+      </div>
+      <div class="metrics-grid">
+        <div class="metric" id="m-wpm">
+          <div class="mlabel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 8v4l3 2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="9"/></svg>语速</div>
+          <div class="mval"><span id="v-wpm">0</span><span class="munit">字/分</span></div>
+          <div class="msub" id="s-wpm">理想区间 200–280</div>
+        </div>
+        <div class="metric" id="m-filler">
+          <div class="mlabel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke-linejoin="round"/></svg>口头禅</div>
+          <div class="mval"><span id="v-filler">0</span><span class="munit">次</span></div>
+          <div class="msub" id="s-filler">嗯 · 那个 · 就是 · 然后</div>
+        </div>
+        <div class="metric" id="m-pause">
+          <div class="mlabel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>停顿</div>
+          <div class="mval"><span id="v-pause">0</span><span class="munit">次</span></div>
+          <div class="msub" id="s-pause">明显的卡顿/空白</div>
+        </div>
+        <div class="metric" id="m-ratio">
+          <div class="mlabel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v9l6 3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="9"/></svg>有效说话</div>
+          <div class="mval"><span id="v-ratio">0</span><span class="munit">%</span></div>
+          <div class="bar"><i id="bar-ratio"></i></div>
+        </div>
+      </div>
+      <div class="live-transcript" id="liveTranscript"><span class="ph">开始后，你说的每一句会实时出现在这里，口头禅会被标成暖色。</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 报告区 ========== -->
+<section id="view-report" class="view">
+  <div class="wrap">
+    <div class="report-head">
+      <div class="tag">▸ 表达体检报告</div>
+      <h2 id="rTitle">你的表达体检报告</h2>
+      <div class="meta" id="rMeta"></div>
+    </div>
+
+    <div class="report-card" id="reportCard">
+      <div class="score-hero">
+        <div class="overall">
+          <div class="big" id="rOverall">0</div>
+          <div class="of">综合得分 / 100</div>
+          <div class="verdict" id="rVerdict">—</div>
+        </div>
+        <div class="radar-box"><canvas id="radarChart"></canvas></div>
+      </div>
+      <div class="dims" id="rDims"></div>
+    </div>
+
+    <div class="report-card">
+      <div class="report-sec" style="margin-top:0">
+        <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18" stroke-linecap="round"/><path d="M7 14l4-4 3 3 5-6" stroke-linecap="round" stroke-linejoin="round"/></svg>关键数据</h3>
+        <div class="stat-row" id="rStats"></div>
+      </div>
+      <div class="report-sec">
+        <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" stroke-linecap="round"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" stroke-linejoin="round"/></svg>全文转写 · 口头禅高亮</h3>
+        <div class="transcript-box">
+          <div id="rTranscript"></div>
+          <div class="legend"><mark>口头禅</mark> 暖色标注的是被识别出的填充词，它们最容易暴露紧张。</div>
+        </div>
+      </div>
+      <div class="report-sec">
+        <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V18h6v-1.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z" stroke-linecap="round" stroke-linejoin="round"/></svg>三条能落地的建议</h3>
+        <div class="advice-list" id="rAdvice"></div>
+        <div class="advice-src" id="rAdviceSrc"></div>
+      </div>
+      <div class="report-sec" id="deepSection" style="display:none">
+        <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v20M17 7l-5 5-5-5M7 17l5-5 5 5" stroke-linecap="round" stroke-linejoin="round"/></svg>深度分析 · 听音频</h3>
+        <button class="btn btn-primary" id="btnDeepAnalyze" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 5a5 5 0 0 1 5 5v6a5 5 0 0 1-10 0v-6a5 5 0 0 1 5-5zM8 12h6M12 12v6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          深度分析（听原始音频）
+        </button>
+        <div class="deep-result" id="deepResult"></div>
+        <div class="tip" style="margin-top:0.8rem;font-size:0.85rem;opacity:0.7">点击后，原始录音将上传至模型进行语气、停顿、情绪点评</div>
+      </div>
+    </div>
+
+    <div class="save-hint" id="rSaveHint"></div>
+
+    <div class="report-foot">
+      <button class="btn btn-primary" id="btnSaveHistory">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" stroke-linejoin="round"/><path d="M17 21v-8H7v8M7 3v5h8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        保存本次报告
+      </button>
+      <button class="btn btn-ghost" id="btnExportFile">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" stroke-linecap="round"/><path d="M7 10l5 5 5-5M12 15V3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        导出到文件
+      </button>
+      <button class="btn btn-ghost" id="btnShareImg">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        保存分享卡片
+      </button>
+      <button class="btn btn-ghost" id="btnShareText">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8" stroke-linecap="round"/></svg>
+        复制成绩文案
+      </button>
+      <button class="btn btn-ghost" onclick="App.go('history')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 4v4h4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        查看进步曲线
+      </button>
+      <button class="btn btn-ghost" id="btnRetry">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 4v4h-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        再练一次
+      </button>
+      <button class="btn btn-ghost" onclick="App.go('home')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5z" stroke-linejoin="round"/></svg>
+        回首页
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 历史区 ========== -->
+<section id="view-history" class="view">
+  <div class="wrap">
+    <div class="history-head">
+      <div>
+        <h2>我的进步</h2>
+        <p>练三次和练第一次的对比，是最能打动人的画面。</p>
+      </div>
+      <button class="btn btn-primary" onclick="App.go('home')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v3" stroke-linecap="round"/></svg>
+        开始新练习
+      </button>
+    </div>
+    <div id="historyBody"></div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">「言之有<b>镜</b>」SpeakMirror · 纯前端 Demo · <b>记录存于你的浏览器本地</b></div>
+</footer>
+
+<!-- 设置弹窗 -->
+<div class="modal-mask" id="settingsModal">
+  <div class="modal">
+    <h3>设置 · 大模型配置</h3>
+    <p class="desc">应用已内置大模型能力（硅基流动提供），也支持你使用自己的 API。优先使用你配置的 API，若未配置或失效，会自动切换到内置 API 或规则分析。</p>
+
+    <div class="field">
+      <label>API Key <span style="color:var(--text-mute);font-weight:normal;font-size:13px">（选填，留空则使用内置）</span></label>
+      <input type="password" id="setKey" placeholder="留空使用内置 API，或填入你的 Key" autocomplete="off" />
+      <div class="tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke-linecap="round"/></svg>仅保存在本机浏览器，调用时按所选 API 协议发送给对应服务商。</div>
+    </div>
+
+    <div class="field">
+      <label>API 格式</label>
+      <select id="setFormat">
+        <option value="openai">OpenAI 兼容（硅基流动 / OpenAI / 通义等）</option>
+        <option value="custom">自定义格式</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>API 基础地址（Base URL）</label>
+      <input type="text" id="setBase" placeholder="https://api.siliconflow.cn/v1" autocomplete="off" />
+      <div class="tip">聊天补全请求 <code>{base}/chat/completions</code>。留空使用内置地址。</div>
+    </div>
+
+    <div class="model-grid">
+      <div class="field">
+        <label>报告分析模型（文本）</label>
+        <input type="text" id="setModelChat" placeholder="deepseek-ai/DeepSeek-V3.2-Exp" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label>深度分析模型（听音频）</label>
+        <input type="text" id="setModelOmni" placeholder="Qwen/Qwen3-Omni-30B-A3B-Instruct" autocomplete="off" />
+      </div>
+    </div>
+
+    <div class="privacy-note">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke-linecap="round"/></svg>
+      <span>声音在你的浏览器<b>本地实时处理</b>用于转写与指标；<b>仅在你主动点「深度分析」时</b>，才会把录音上传给模型点评。文本分析只发送转写文字，不含音频。</span>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="App.resetSettings()">恢复默认</button>
+      <button class="btn btn-ghost" onclick="App.closeSettings()">取消</button>
+      <button class="btn btn-primary" onclick="App.saveSettings()">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   言之有镜 SpeakMirror — 全部逻辑（纯前端）
+   ============================================================ */
+
+/* ---------- 常量：场景与题库 ---------- */
+const SCENES = {
+  interview: {
+    name: '面试自我介绍',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-8 0v2" stroke-linecap="round"/><circle cx="12" cy="7" r="4"/></svg>',
+    desc: '把"我是谁、我能做什么"说清楚、说自信。',
+    rec: 60,
+    prompts: [
+      '用一分钟介绍你自己，让面试官记住你。',
+      '请说说你最近一个有成就感的项目，以及你的具体贡献。',
+      '为什么你适合这个岗位？用三点说服我。',
+      '介绍一下你最大的优势，并举一个例子证明它。',
+      '过去一年你最大的成长是什么？'
+    ]
+  },
+  report: {
+    name: '产品汇报',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18" stroke-linecap="round"/><rect x="7" y="11" width="3" height="7"/><rect x="13" y="7" width="3" height="11"/></svg>',
+    desc: '逻辑清楚、重点突出，让听众记住结论。',
+    rec: 90,
+    prompts: [
+      '用一分半钟向团队汇报你负责的产品本周进展。',
+      '向老板说明一个项目延期的原因和补救方案。',
+      '介绍你们产品的核心价值，以及它解决了什么问题。',
+      '汇报一个数据指标的变化，并解释背后的原因。',
+      '提出一个你想推动的新功能，并说服大家立项。'
+    ]
+  },
+  impromptu: {
+    name: '即兴演讲',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V18h6v-1.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 22h6" stroke-linecap="round"/></svg>',
+    desc: '脑子空白也能开口，练就临场不慌。',
+    rec: 60,
+    prompts: [
+      '请用一分钟谈谈"努力和运气哪个更重要"。',
+      '如果可以给三年前的自己一句话，你会说什么？',
+      '聊聊一件最近让你改变看法的事。',
+      '"慢就是快"，你怎么理解这句话？',
+      '描述你心中理想的一天，从早到晚。'
+    ]
+  }
+};
+
+/* 口头禅（填充词）词表：聚焦高置信度的口语填充词，避免误伤正常用词。
+   按长度倒序以便优先匹配长词（如"就是说"优先于"就是"）。 */
+const FILLERS = [
+  // 多字填充短语
+  '怎么说呢','这个那个','然后呢','就是说','然后就','那个就','你知道吗',
+  // 经典口头禅
+  '然后','那个','就是','嗯嗯',
+  // 语气词
+  '呃','额','嗯'
+].sort((a,b)=>b.length-a.length);
+
+/* ---------- 默认大模型配置（硅基流动 SiliconFlow，OpenAI 兼容）---------- */
+const DEFAULT_CFG = {
+  apiKey: 'sk-wotcoavzcndrsukgzyhnoydcqcoxkcrdngzrrkjcwihlziny',
+  format: 'openai',
+  apiBase: 'https://api.siliconflow.cn/v1',
+  modelChat: 'deepseek-ai/DeepSeek-V3.2-Exp',
+  modelOmni: 'Qwen/Qwen3-Omni-30B-A3B-Instruct'
+};
+
+/* ---------- 存储 ---------- */
+const Store = {
+  RKEY:'speakmirror_records', SKEY:'speakmirror_settings',
+  records(){ try{return JSON.parse(localStorage.getItem(this.RKEY))||[]}catch(e){return []} },
+  saveRecord(r){ const a=this.records(); a.push(r); localStorage.setItem(this.RKEY,JSON.stringify(a)); return r; },
+  removeRecord(id){ const a=this.records().filter(x=>x.id!==id); localStorage.setItem(this.RKEY,JSON.stringify(a)); },
+  /* 返回与默认值合并后的配置，保证字段齐全 */
+  settings(){ let s={}; try{ s=JSON.parse(localStorage.getItem(this.SKEY))||{}; }catch(e){} return Object.assign({}, DEFAULT_CFG, s); },
+  /* 返回用户原始填写的配置（不与默认值合并），用于判断用户是否真的接入了自己的模型 */
+  rawSettings(){ try{ return JSON.parse(localStorage.getItem(this.SKEY))||{}; }catch(e){ return {}; } },
+  saveSettings(s){ localStorage.setItem(this.SKEY,JSON.stringify(s)); }
+};
+
+/* ---------- 工具 ---------- */
+const $ = s=>document.querySelector(s);
+const $$ = s=>document.querySelectorAll(s);
+function fmtTime(sec){ const m=Math.floor(sec/60), s=Math.floor(sec%60); return m+':'+String(s).padStart(2,'0'); }
+/* 把秒数说成自然时长，如 45秒 / 1分20秒 */
+function spokenDur(sec){ sec=Math.max(1,Math.round(sec)); const m=Math.floor(sec/60), s=sec%60; if(m<=0) return s+'秒'; return s>0 ? m+'分'+s+'秒' : m+'分钟'; }
+/* 按字数估算"说完这段话比较合适的时长区间"：从容 180 ~ 偏快 260 字/分 */
+function estDurRange(chars){
+  const lo=Math.round(chars/260*60), hi=Math.round(chars/180*60);
+  return { lo:Math.max(5,lo), hi:Math.max(8,hi) };
+}
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+function escapeHtml(t){ return t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function toast(msg){ const t=$('#toast'); t.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l5 5L20 7" stroke-linecap="round" stroke-linejoin="round"/></svg>'+msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2600); }
+/* 纯中文字符计数（去标点空格） */
+function charCount(t){ return (t.match(/[\u4e00-\u9fa5a-zA-Z0-9]/g)||[]).length; }
+
+/* ============================================================
+   LLM：统一的大模型调用层（端点构造 + 容错）
+   所有云端调用都经过这里，任一模型失败都不影响主流程
+   ============================================================ */
+const LLM = {
+  /* 根据 base 构造完整端点；兼容用户直接填了 /chat/completions 的情况 */
+  endpoint(base, path){
+    base=(base||DEFAULT_CFG.apiBase).trim().replace(/\/+$/,'');
+    if(/\/(chat\/completions|audio\/speech)$/.test(base)){
+      // 用户填了完整 chat 端点：替换尾段以适配不同 path
+      return base.replace(/\/(chat\/completions|audio\/speech)$/, '/'+path);
+    }
+    return base + '/' + path;
+  },
+  hasKey(){ return true; }, // 内置 Key 永远存在，始终具备调用能力
+  
+  /* 获取有效的 API 配置。
+     useBuiltIn=true：强制使用内置硅基流动配置；
+     useBuiltIn=false：若用户填了自己的 Key 则用用户配置，否则用内置。
+     返回对象带 isBuiltIn 标记，供降级链判断。 */
+  getConfig(useBuiltIn=false){
+    const s=Store.rawSettings();
+    const userKey=(s.apiKey||'').trim();
+    
+    // 用户没填自己的 Key，或 Key 与内置相同 → 用内置
+    if(useBuiltIn || !userKey || userKey===DEFAULT_CFG.apiKey){
+      return {
+        apiKey: DEFAULT_CFG.apiKey,
+        apiBase: DEFAULT_CFG.apiBase,
+        format: 'openai',
+        modelChat: DEFAULT_CFG.modelChat,
+        modelOmni: DEFAULT_CFG.modelOmni,
+        isBuiltIn: true
+      };
+    }
+    
+    // 用户接入了自己的模型
+    return {
+      apiKey: userKey,
+      apiBase: (s.apiBase||'').trim() || DEFAULT_CFG.apiBase,
+      format: (s.format||'openai').trim(),
+      modelChat: (s.modelChat||'').trim() || DEFAULT_CFG.modelChat,
+      modelOmni: (s.modelOmni||'').trim() || DEFAULT_CFG.modelOmni,
+      isBuiltIn: false
+    };
+  },
+  
+  /* 通用 chat 补全（非流式）；messages 支持多模态 content 数组。超时与异常统一返回 null
+     cfg 由调用方传入（决定用用户配置还是内置配置）；未传则自动判定 */
+  async chat(messages, {model, timeout=30000, temperature=0.6, maxTokens, cfg}={}){
+    cfg = cfg || this.getConfig();
+    const url=this.endpoint(cfg.apiBase, 'chat/completions');
+    const ctrl=new AbortController(); const tid=setTimeout(()=>ctrl.abort(), timeout);
+    try{
+      const body={model, messages, temperature};
+      if(maxTokens) body.max_tokens=maxTokens;
+      const resp=await fetch(url,{ method:'POST', signal:ctrl.signal,
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.apiKey},
+        body:JSON.stringify(body) });
+      clearTimeout(tid);
+      if(!resp.ok){
+        console.warn('[LLM.chat] HTTP', resp.status, cfg.isBuiltIn?'(内置API)':'(用户API)');
+        return null;
+      }
+      const data=await resp.json();
+      return data.choices?.[0]?.message?.content || null;
+    }catch(e){
+      clearTimeout(tid);
+      console.warn('[LLM.chat] error', e, cfg.isBuiltIn?'(内置API)':'(用户API)');
+      return null;
+    }
+  },
+
+  /* 流式 chat：逐字回调 onChunk(text)，完成返回完整内容，失败返回 null
+     cfg 由调用方传入（决定用用户配置还是内置配置）；未传则自动判定 */
+  async chatStream(messages, {model, timeout=60000, temperature=0.6, maxTokens, onChunk, cfg}={}){
+    cfg = cfg || this.getConfig();
+    const url=this.endpoint(cfg.apiBase, 'chat/completions');
+    const ctrl=new AbortController(); const tid=setTimeout(()=>ctrl.abort(), timeout);
+    try{
+      const body={model, messages, temperature, stream:true};
+      if(maxTokens) body.max_tokens=maxTokens;
+      const resp=await fetch(url,{ method:'POST', signal:ctrl.signal,
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.apiKey},
+        body:JSON.stringify(body) });
+      clearTimeout(tid);
+      if(!resp.ok){
+        let errBody=''; try{ errBody=await resp.text(); }catch(_){}
+        console.warn('[SpeakMirror] 流式接口 HTTP', resp.status, cfg.isBuiltIn?'(内置)':'(用户)', errBody.slice(0,300));
+        return null;
+      }
+      
+      const reader=resp.body.getReader();
+      const decoder=new TextDecoder();
+      let buffer='', fullText='';
+      
+      while(true){
+        const {done,value}=await reader.read();
+        if(done) break;
+        buffer+=decoder.decode(value,{stream:true});
+        const lines=buffer.split('\n');
+        buffer=lines.pop()||'';
+        
+        for(const line of lines){
+          const trim=line.trim();
+          if(!trim || trim==='data: [DONE]') continue;
+          if(!trim.startsWith('data: ')) continue;
+          try{
+            const json=JSON.parse(trim.slice(6));
+            const delta=json.choices?.[0]?.delta?.content;
+            if(delta){
+              fullText+=delta;
+              if(onChunk) onChunk(delta);
+            }
+          }catch(e){ /* 跳过解析错误的行 */ }
+        }
+      }
+      return fullText||null;
+    }catch(e){ clearTimeout(tid); console.warn('[SpeakMirror] 流式调用异常：', e.name, e.message); return null; }
+  },
+  /* 从模型回复中尽量稳健地解析出 JSON（对象或数组） */
+  parseJSON(content){
+    if(!content) return null;
+    let c=content.replace(/```json|```/g,'').trim();
+    const m=c.match(/[\[{][\s\S]*[\]}]/);
+    if(m) c=m[0];
+    try{ return JSON.parse(c); }catch(e){ return null; }
+  }
+};
+
+/* ============================================================
+   分析引擎：从转写文本 + 录制信息 → 指标 + 评分 + 建议
+   ============================================================ */
+const Analyzer = {
+  /* 统计口头禅，返回 {count, detail:{word:n}, positions:[{word,index}]} */
+  countFillers(text){
+    let count=0; const detail={}; const positions=[];
+    // 用一个标记数组避免重叠重复计数
+    const used = new Array(text.length).fill(false);
+    for(const w of FILLERS){
+      let from=0, idx;
+      while((idx=text.indexOf(w,from))!==-1){
+        let overlap=false;
+        for(let i=idx;i<idx+w.length;i++){ if(used[i]){overlap=true;break;} }
+        if(!overlap){
+          for(let i=idx;i<idx+w.length;i++) used[i]=true;
+          count++; detail[w]=(detail[w]||0)+1; positions.push({word:w,index:idx});
+        }
+        from=idx+w.length;
+      }
+    }
+    positions.sort((a,b)=>a.index-b.index);
+    return {count,detail,positions};
+  },
+
+  /* 主分析：raw=转写, durationSec=时长, pauseCount=识别期间统计的停顿次数(可选), speakRatio(可选)
+     opts.fromPaste=true 时为粘贴文本：没有真实语速/停顿/说话占比，只按字数估算合适时长区间 */
+  analyze(raw, durationSec, opts={}){
+    const text = (raw||'').trim();
+    const chars = charCount(text);
+    const fromPaste = !!opts.fromPaste;
+    const dur = Math.max(1, durationSec||0);
+    const wpm = fromPaste ? null : Math.round(chars / dur * 60);
+    const fil = this.countFillers(text);
+    const fillerCount = fil.count;
+    // 口头禅占用的字数（更能反映"啰嗦"程度："然后"算2字）
+    const fillerChars = fil.positions.reduce((s,p)=>s+p.word.length,0);
+    const fillerRate = chars>0 ? fillerCount/ (chars/100) : 0; // 每百字口头禅数
+
+    // 停顿：录制时有真实统计；文本模式按句子估算
+    let pauseCount = opts.pauseCount;
+    if(pauseCount==null){
+      const sentences = text.split(/[。！？!?\.\n]/).filter(s=>s.trim().length>0);
+      pauseCount = Math.max(0, sentences.length-1);
+    }
+    // 有效说话占比：录制有真实值；粘贴文本无此概念，不计算
+    let speakRatio = opts.speakRatio;
+    if(speakRatio==null && !fromPaste){
+      speakRatio = clamp(Math.round(60 + Math.min(35, wpm/8)), 0, 96);
+    }
+
+    // ---------- 四维评分 ----------
+    // 流畅度：口头禅越少越高；录音模式额外考虑语速
+    let fluency = 100;
+    fluency -= Math.min(45, fillerRate*9);
+    if(!fromPaste){
+      if(wpm<140) fluency -= (140-wpm)*0.25;
+      if(wpm>320) fluency -= (wpm-320)*0.2;
+    }
+    fluency = clamp(Math.round(fluency),20,100);
+
+    // 逻辑：有连接词/分句结构、长度足够 → 高（"然后"不计入，因其多为口头禅）
+    const connectives = (text.match(/(首先|其次|接着|最后|因为|所以|因此|第一|第二|第三|一方面|另一方面|总之|综上|不仅|而且|此外|例如|比如)/g)||[]).length;
+    let logic = 55 + Math.min(28, connectives*7) + (chars>120?10:chars>50?4:-8);
+    if(chars<25) logic -= 18;
+    logic = clamp(Math.round(logic),20,100);
+
+    // 自信：录音看说话占比/停顿密度/语速；粘贴文本只能从结构密度估
+    let confidence;
+    if(fromPaste){
+      const pauseDensity100 = chars>0 ? pauseCount/(chars/100) : 0; // 每百字断句数
+      confidence = 70 - Math.min(22, pauseDensity100*5) - Math.min(18, fillerRate*4);
+    }else{
+      const pauseDensity = pauseCount/(dur/30); // 每30秒停顿次数
+      confidence = 60 + (speakRatio-70)*0.7 - Math.min(30, pauseDensity*6);
+      if(wpm<130) confidence -= 8;
+    }
+    confidence = clamp(Math.round(confidence),20,100);
+
+    // 简洁：口头禅占字比例越低越啰嗦少 → 高
+    const fillerCharRatio = chars>0 ? fillerChars/chars*100 : 0; // 口头禅字数占比%
+    let concise = 100 - Math.min(55, fillerCharRatio*5);
+    if(!fromPaste && wpm>300) concise -= 12;
+    concise = clamp(Math.round(concise),20,100);
+
+    const overall = Math.round((fluency*0.3 + logic*0.25 + confidence*0.25 + concise*0.2));
+
+    const out = {
+      transcript:text, chars, fromPaste, durationSec:fromPaste?0:Math.round(dur), wpm,
+      fillerCount, fillerDetail:fil.detail, fillerPositions:fil.positions, fillerRate:Math.round(fillerRate*10)/10,
+      pauseCount, speakRatio:speakRatio==null?null:speakRatio,
+      scores:{fluency,logic,confidence,concise,overall}
+    };
+    if(fromPaste) out.durEst = estDurRange(chars);
+    return out;
+  },
+
+  /* 评语 */
+  verdict(o){
+    const s=o.scores.overall;
+    if(s>=85) return '表达从容，已有教练范儿';
+    if(s>=72) return '底子不错，再抠细节就出彩';
+    if(s>=58) return '能说清楚，离自信差一口气';
+    return '别急，每练一次都在变好';
+  },
+
+  /* 规则建议（兜底） */
+  ruleAdvice(o){
+    const tips=[];
+    // 1. 口头禅
+    if(o.fillerCount>0){
+      const top = Object.entries(o.fillerDetail).sort((a,b)=>b[1]-a[1])[0];
+      const head = o.fillerPositions.filter(p=>p.index < o.transcript.length*0.35).length;
+      let detail = '全篇共出现 '+o.fillerCount+' 次填充词，其中「'+top[0]+'」最多（'+top[1]+' 次）。';
+      if(head>=2) detail += '开头部分就用了 '+head+' 次，最容易暴露紧张。';
+      tips.push({t:'用"停顿"替掉口头禅', d:detail+'下次想说"'+top[0]+'"时，试着闭嘴停半秒——听众只会觉得你在思考，不会觉得空。'});
+    }else{
+      tips.push({t:'口头禅控制得很好', d:'这段话几乎没有"嗯、那个、就是"这类填充词，听感干净。继续保持，把这份从容用到更长的发言里。'});
+    }
+    // 2. 语速（粘贴文本无语速概念，改给"口述时长"建议）
+    if(o.fromPaste){
+      tips.push({t:'按这个时长来说更从容', d:'这段约 '+o.chars+' 字，从容地说大概需要 '+spokenDur(o.durEst.lo)+' 到 '+spokenDur(o.durEst.hi)+'。真正开口时盯着这个区间，太快会显急、太慢会拖，控制在中间最稳。'});
+    }else if(o.wpm>300){
+      tips.push({t:'语速偏快，给重点留白', d:'你的语速约 '+o.wpm+' 字/分，偏快。听众跟不上时信息会流失。在每个关键结论前刻意停顿一秒，速度自然会降到舒服的区间。'});
+    }else if(o.wpm<160 && o.chars>20){
+      tips.push({t:'语速偏慢，提一点气势', d:'你的语速约 '+o.wpm+' 字/分，略显拖沓。试着把句子说得更连贯、减少中途的迟疑，整体节奏会更有说服力。'});
+    }else{
+      tips.push({t:'用结构让逻辑更清晰', d:'试着用"第一…第二…第三…"或"先说结论，再讲理由"的框架组织内容。即兴发言时，一个清晰的骨架比华丽的辞藻更让人信服。'});
+    }
+    // 3. 停顿 / 自信 / 简洁里挑最弱
+    const sc=o.scores;
+    if(sc.confidence<=sc.logic && sc.confidence<=sc.concise){
+      if(o.fromPaste){
+        tips.push({t:'用断句撑起节奏感', d:'这段文字有约 '+o.pauseCount+' 处自然断句。真正开口时，在每个句号处稳稳停一下，别一口气念到底，听感会自信很多。'});
+      }else{
+        tips.push({t:'减少卡顿，把话"接住"', d:'本次出现约 '+o.pauseCount+' 次明显停顿，有效说话占比 '+o.speakRatio+'%。卡住时不要重启句子，顺着已经说出的半句往下接，听感会自信很多。'});
+      }
+    }else if(sc.concise<=sc.logic){
+      tips.push({t:'砍掉废话，一句话只说一件事', d:'部分句子有冗余。说之前先想清楚"我这句的结论是什么"，把修饰词和铺垫减半，表达会立刻利落起来。'});
+    }else{
+      tips.push({t:'结论先行，别绕圈子', d:'尝试把最重要的观点放在最前面，再展开理由和例子。听众的注意力在前 10 秒最集中，先抛结论最划算。'});
+    }
+    return tips.slice(0,3);
+  }
+};
+
+/* ============================================================
+   App：视图切换 / 设置
+   ============================================================ */
+const App = {
+  current:'home',
+  go(view){
+    this.current=view;
+    $$('.view').forEach(v=>v.classList.remove('active','leaving'));
+    $('#view-'+view).classList.add('active');
+    $$('.nav button[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===view));
+    window.scrollTo({top:0,behavior:'smooth'});
+    if(view==='history') History.render();
+    if(view!=='practice') Practice.cleanup();
+  },
+  openSettings(){
+    const s=Store.rawSettings(); // 只显示用户自己填过的内容，内置 Key 不回填
+    $('#setKey').value=s.apiKey||'';
+    $('#setFormat').value=s.format||'openai';
+    $('#setBase').value=s.apiBase||'';
+    $('#setModelChat').value=s.modelChat||'';
+    $('#setModelOmni').value=s.modelOmni||'';
+    $('#settingsModal').classList.add('show');
+  },
+  saveSettings(){
+    const userKey=$('#setKey').value.trim();
+    const format=$('#setFormat').value;
+    let apiBase=$('#setBase').value.trim().replace(/\/+$/,'');
+    const modelChat=$('#setModelChat').value.trim();
+    const modelOmni=$('#setModelOmni').value.trim();
+    
+    Store.saveSettings({
+      apiKey:userKey,
+      format:format||'openai',
+      apiBase:apiBase,
+      modelChat:modelChat,
+      modelOmni:modelOmni
+    });
+    
+    this.closeSettings();
+    toast('设置已保存到本地');
+  },
+  resetSettings(){
+    if(!confirm('确认恢复为默认配置吗？')) return;
+    localStorage.removeItem(Store.SKEY);
+    this.openSettings();
+    toast('已恢复默认配置');
+  },
+  closeSettings(){ $('#settingsModal').classList.remove('show'); }
+};
+
+/* ============================================================
+   Practice：练习区（题目、计时、录制、实时指标、文本降级）
+   ============================================================ */
+const Practice = {
+  sceneKey:null, prompt:'', recognition:null, recognizing:false,
+  startTs:0, timerInt:null,
+  finalText:'', interimText:'',
+  lastSpeechTs:0, pauseCount:0, speakingMs:0, lastTickTs:0,
+  supported:(('webkitSpeechRecognition' in window) || ('SpeechRecognition' in window)),
+
+  enter(sceneKey){
+    this.sceneKey=sceneKey;
+    const sc=SCENES[sceneKey];
+    $('#pScene').innerHTML = sc.icon + sc.name;
+    this.newPrompt();
+    // 兼容性提示
+    const warn=$('#pWarn');
+    if(!this.supported){
+      warn.innerHTML = '<div class="warn-banner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01M10.3 3.3 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.3a2 2 0 0 0-3.4 0z" stroke-linecap="round" stroke-linejoin="round"/></svg><div>当前浏览器不支持语音识别（建议用桌面版 Chrome）。别担心——你可以在下方<b>粘贴一段文字</b>来分析，同样能出报告。</div></div>';
+      $('#btnStart').disabled=true;
+      $('#fallbackBox').open=true;
+    }else{
+      warn.innerHTML=''; $('#btnStart').disabled=false; $('#fallbackBox').open=false;
+    }
+    this.resetMetrics();
+    App.go('practice');
+  },
+
+  newPrompt(){
+    const sc=SCENES[this.sceneKey]; if(!sc)return;
+    const list=sc.prompts;
+    let p; do{ p=list[Math.floor(Math.random()*list.length)]; }while(p===this.prompt && list.length>1);
+    this.prompt=p;
+    $('#pPrompt').textContent=p;
+    $('#pHint').textContent='建议时长 '+sc.rec+' 秒。准备好后点「开始说」。';
+  },
+
+  resetMetrics(){
+    this.finalText=''; this.interimText=''; this.pauseCount=0; this.speakingMs=0;
+    $('#v-wpm').textContent='0'; $('#v-filler').textContent='0';
+    $('#v-pause').textContent='0'; $('#v-ratio').textContent='0';
+    $('#bar-ratio').style.width='0%';
+    $('#timerNum').textContent='0:00';
+    $('#ringFg').style.strokeDashoffset='326.7';
+    $('#liveTranscript').innerHTML='<span class="ph">开始后，你说的每一句会实时出现在这里，口头禅会被标成暖色。</span>';
+    $('#recState').textContent='待命中'; $('#recDot').classList.remove('live');
+  },
+
+  async start(){
+    if(!this.supported){ toast('浏览器不支持，请用下方粘贴文字'); return; }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const r = new SR();
+    r.lang='zh-CN'; r.continuous=true; r.interimResults=true;
+    this.recognition=r; this.finalText=''; this.interimText='';
+    this.pauseCount=0; this.speakingMs=0;
+    this.startTs=Date.now(); this.lastSpeechTs=Date.now(); this.lastTickTs=Date.now();
+    this.recognizing=true;
+
+    // MediaRecorder 录原始音频（用于深度分析，不主动上传）
+    this.audioChunks=[]; this.mediaRecorder=null;
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      const mr = new MediaRecorder(stream);
+      mr.ondataavailable = e=>{ if(e.data.size>0) this.audioChunks.push(e.data); };
+      mr.start();
+      this.mediaRecorder=mr;
+    }catch(err){ console.warn('MediaRecorder 启动失败，深度分析将不可用:',err); }
+
+    r.onresult=(e)=>{
+      let interim='';
+      for(let i=e.resultIndex;i<e.results.length;i++){
+        const tr=e.results[i];
+        if(tr.isFinal){ this.finalText += tr[0].transcript; }
+        else interim += tr[0].transcript;
+      }
+      this.interimText=interim;
+      // 检测停顿：距上次有语音超过 1.8s 记一次停顿（避免把正常换气误判为卡顿）
+      const now=Date.now();
+      const gap=now-this.lastSpeechTs;
+      if(gap>1800){ this.pauseCount++; this.flash('#m-pause'); }
+      // 说话时间累积（单段最多计 1.5s，避免长 final 间隔虚高）
+      this.speakingMs += Math.min(gap, 1500);
+      this.lastSpeechTs=now;
+      this.updateLive();
+    };
+    r.onerror=(e)=>{
+      if(e.error==='not-allowed'||e.error==='service-not-allowed'){
+        toast('麦克风权限被拒绝，请在地址栏左侧允许后重试'); this.stop(true);
+        $('#fallbackBox').open=true;
+      }else if(e.error==='no-speech'){ /* 忽略，继续聆听 */ }
+      else if(e.error==='audio-capture'){ toast('没检测到麦克风设备'); this.stop(true); }
+      else if(e.error==='network'){ toast('识别服务网络异常，可改用粘贴文字'); }
+    };
+    r.onend=()=>{ if(this.recognizing){ try{r.start();}catch(_){} } }; // 自动续接
+
+    try{ r.start(); }
+    catch(err){ toast('启动失败，请重试'); return; }
+
+    $('#btnStart').disabled=true; $('#btnStop').disabled=false;
+    $('#recState').textContent='正在聆听…'; $('#recDot').classList.add('live');
+    $('#timerHint').textContent='想结束就点「停下，出报告」。';
+    $('#liveTranscript').innerHTML='<span class="interim">聆听中…</span>';
+
+    this.timerInt=setInterval(()=>this.tick(),200);
+  },
+
+  tick(){
+    const elapsed=(Date.now()-this.startTs)/1000;
+    $('#timerNum').textContent=fmtTime(elapsed);
+    const rec=SCENES[this.sceneKey].rec;
+    const ratio=clamp(elapsed/rec,0,1);
+    $('#ringFg').style.strokeDashoffset = (326.7*(1-ratio)).toFixed(1);
+    const ring=$('#ringFg');
+    if(elapsed>=rec){ ring.style.stroke='var(--warm)'; }
+    else ring.style.stroke='var(--gold)';
+    // 实时语速
+    const chars=charCount(this.finalText+this.interimText);
+    const wpm = elapsed>2 ? Math.round(chars/elapsed*60) : 0;
+    this.setVal('#v-wpm',wpm,'#m-wpm');
+    this.colorWpm(wpm);
+    // 有效说话占比
+    const rt = elapsed>0 ? clamp(Math.round(this.speakingMs/1000/elapsed*100),0,100) : 0;
+    this.setVal('#v-ratio',rt,'#m-ratio');
+    $('#bar-ratio').style.width=rt+'%';
+    this.setVal('#v-pause',this.pauseCount);
+  },
+
+  colorWpm(wpm){
+    const el=$('#s-wpm');
+    if(wpm===0){ el.textContent='理想区间 200–280'; el.style.color=''; }
+    else if(wpm>320){ el.textContent='偏快了，慢一点'; el.style.color='var(--warm)'; }
+    else if(wpm<150){ el.textContent='偏慢，可以更连贯'; el.style.color='var(--blue)'; }
+    else { el.textContent='节奏不错 ✓'; el.style.color='var(--good)'; }
+  },
+
+  setVal(sel,v,flashSel){
+    const el=$(sel); const old=el.textContent;
+    if(String(v)!==old){ el.textContent=v; if(flashSel) this.flash(flashSel); }
+  },
+  flash(sel){ const el=$(sel); el.classList.add('flash'); clearTimeout(el._f); el._f=setTimeout(()=>el.classList.remove('flash'),450); }
+
+  ,updateLive(){
+    const box=$('#liveTranscript');
+    const fil=Analyzer.countFillers(this.finalText);
+    this.setVal('#v-filler',fil.count,'#m-filler');
+    // 高亮 final 文本中的口头禅
+    let html=this.highlightFillers(this.finalText);
+    if(this.interimText) html+='<span class="interim">'+escapeHtml(this.interimText)+'</span>';
+    if(!html) html='<span class="interim">聆听中…</span>';
+    box.innerHTML=html;
+    box.scrollTop=box.scrollHeight;
+  },
+
+  highlightFillers(text){
+    if(!text) return '';
+    const pos=Analyzer.countFillers(text).positions;
+    if(!pos.length) return escapeHtml(text);
+    let out='', cursor=0;
+    for(const p of pos){
+      if(p.index<cursor) continue;
+      out += escapeHtml(text.slice(cursor,p.index));
+      out += '<span class="fil">'+escapeHtml(text.slice(p.index,p.index+p.word.length))+'</span>';
+      cursor=p.index+p.word.length;
+    }
+    out += escapeHtml(text.slice(cursor));
+    return out;
+  },
+
+  async stop(silent){
+    if(!this.recognizing && !silent) { return; }
+    this.recognizing=false;
+    if(this.recognition){ try{this.recognition.stop();}catch(_){} }
+    clearInterval(this.timerInt);
+    
+    // 停止 MediaRecorder，生成音频 URL
+    let audioUrl=null;
+    if(this.mediaRecorder && this.mediaRecorder.state!=='inactive'){
+      this.mediaRecorder.stop();
+      await new Promise(r=>{
+        this.mediaRecorder.onstop=()=>{
+          if(this.audioChunks.length>0){
+            const blob=new Blob(this.audioChunks, {type:'audio/webm'});
+            audioUrl=URL.createObjectURL(blob);
+          }
+          r();
+        };
+      });
+      // 释放麦克风轨道
+      this.mediaRecorder.stream.getTracks().forEach(t=>t.stop());
+    }
+    Report._pendingAudioUrl=audioUrl; // 暂存供 Report.generate 使用
+
+    $('#btnStart').disabled=false; $('#btnStop').disabled=true;
+    $('#recState').textContent='已停止'; $('#recDot').classList.remove('live');
+    if(silent) return;
+
+    const elapsed=(Date.now()-this.startTs)/1000;
+    const text=(this.finalText+this.interimText).trim();
+    if(charCount(text)<4){
+      toast('好像没听清，再说长一点点试试～');
+      return;
+    }
+    if(elapsed<5 || charCount(text)<15){
+      toast('样本有点短，指标仅供参考。多说几句更准哦～');
+    }
+    const speakRatio = elapsed>0 ? clamp(Math.round(this.speakingMs/1000/elapsed*100),0,100) : 0;
+    const o=Analyzer.analyze(text, elapsed, {pauseCount:this.pauseCount, speakRatio});
+    await Report.generate(o, this.sceneKey, this.prompt);
+  },
+
+  analyzePasted(){
+    const text=$('#pasteText').value.trim();
+    if(charCount(text)<8){ toast('粘贴的文字太短了，多写一点～'); return; }
+    // 粘贴文本没有真实语速/停顿/说话占比，只按字数给一个合适时长区间
+    const o=Analyzer.analyze(text, 0, {fromPaste:true});
+    Report.generate(o, this.sceneKey||'impromptu', this.prompt||'（粘贴文本分析）');
+  },
+
+  cleanup(){
+    if(this.recognizing){ this.recognizing=false; if(this.recognition){try{this.recognition.stop();}catch(_){}} }
+    clearInterval(this.timerInt);
+  }
+};
+
+/* ============================================================
+   Report：生成报告 + 雷达图 + 大模型/规则建议
+   ============================================================ */
+const Report = {
+  radarChart:null, lastRecord:null,
+
+  async generate(o, sceneKey, prompt){
+    const sc=SCENES[sceneKey]||{name:'练习'};
+    $('#rMeta').textContent = sc.name + ' · ' + new Date().toLocaleString('zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'});
+    
+    // 立即切换到报告视图
+    App.go('report');
+    
+    // 第一步：本地指标立即显示（不等模型）
+    const dimMap=[['流畅度','fluency'],['逻辑','logic'],['自信','confidence'],['简洁','concise']];
+    $('#rDims').innerHTML=dimMap.map(([n,k])=>'<div class="dim"><div class="dn">'+n+'</div><div class="dv">'+o.scores[k]+'</div></div>').join('');
+    $('#rStats').innerHTML=(o.fromPaste ? [
+      ['字数', o.chars+' <small>字</small>'],
+      ['建议时长', spokenDur(o.durEst.lo)+'<small> ~ </small>'+spokenDur(o.durEst.hi)],
+      ['口头禅', o.fillerCount+' <small>次</small>'],
+      ['断句', o.pauseCount+' <small>处</small>']
+    ] : [
+      ['时长', fmtTime(o.durationSec)],
+      ['语速', o.wpm+' <small>字/分</small>'],
+      ['口头禅', o.fillerCount+' <small>次</small>'],
+      ['有效说话', o.speakRatio+' <small>%</small>']
+    ]).map(([l,v])=>'<div class="stat"><div class="sl">'+l+'</div><div class="sv">'+v+'</div></div>').join('');
+    $('#rTranscript').innerHTML = this.markTranscript(o.transcript);
+    
+    // 第二步：雷达图先用规则分画出来
+    this.drawRadar(o.scores);
+    this.animateNumber($('#rOverall'), o.scores.overall);
+    $('#rVerdict').textContent=Analyzer.verdict(o);
+
+    // 第三步：建议区——AI 可用时先显示"思考中"，规则兜底时才直接铺规则建议
+    const ruleTips=Analyzer.ruleAdvice(o);
+    this.showAdviceThinking();
+
+    // 第四步：尝试调用 AI 生成建议。降级链：用户模型 → 内置模型 → 本地规则
+    let ai = null;
+    let cfg = LLM.getConfig(false); // 用户配置优先（无则内置）
+    console.log('%c[SpeakMirror] AI 分析开始','color:#f5c563',{用的是:cfg.isBuiltIn?'内置模型':'用户模型',模型:cfg.modelChat,地址:cfg.apiBase});
+
+    // 流式增量渲染：建议逐条冒出、评分/总评实时更新
+    const live={ rendered:0, dimMap };
+    const onPartial=(state)=>this.applyStreamingState(o, state, live);
+
+    ai = await this.fetchAIStream(o, sc.name, prompt, cfg, onPartial);
+    console.log('[SpeakMirror] 首次调用结果：', ai?('成功，'+ai.tips.length+'条建议'):'失败(null)');
+
+    if(!ai && !cfg.isBuiltIn){
+      // 用户接入的模型失败 → 自动降级到内置模型
+      console.log('[SpeakMirror] 用户模型失败，降级到内置模型重试');
+      cfg = LLM.getConfig(true);
+      live.rendered=0;
+      this.showAdviceThinking();
+      ai = await this.fetchAIStream(o, sc.name, prompt, cfg, onPartial);
+      console.log('[SpeakMirror] 内置模型结果：', ai?('成功，'+ai.tips.length+'条建议'):'失败(null)');
+    }
+
+    if(ai && ai.tips && ai.tips.length){
+      // AI 成功：用最终结果定稿（去掉打字光标、补齐遗漏）
+      this.renderAdvice(ai.tips, true);
+      if(ai.scores){
+        o.scores=ai.scores;
+        this.drawRadar(o.scores);
+        this.animateNumber($('#rOverall'), o.scores.overall);
+        $('#rDims').innerHTML=dimMap.map(([n,k])=>'<div class="dim"><div class="dn">'+n+'</div><div class="dv">'+o.scores[k]+'</div></div>').join('');
+      }
+      if(ai.summary) $('#rVerdict').textContent=ai.summary;
+      this.finalizeSave(o, sceneKey, sc, prompt, ai.tips, cfg);
+    } else {
+      // 所有 API 都失败，降级到规则分析
+      this.renderAdvice(ruleTips, false);
+      toast('AI 暂不可用，已用规则分析');
+      $('#rAdviceSrc').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18h6M10 22h4" stroke-linecap="round"/><path d="M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z" stroke-linecap="round" stroke-linejoin="round"/></svg>基于规则的本地分析';
+      this.finalizeSave(o, sceneKey, sc, prompt, ruleTips, {isBuiltIn:false,aiUsed:false});
+    }
+  },
+
+  /* 建议区"思考中"占位 */
+  showAdviceThinking(){
+    $('#rAdvice').innerHTML='<div class="advice-thinking"><span class="dots"><i></i><i></i><i></i></span>AI 正在逐条生成针对你的建议…</div>';
+    $('#rAdviceSrc').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke-linecap="round"/><circle cx="12" cy="12" r="4"/></svg><span class="ai">由大模型生成 · 实时输出中</span>';
+  },
+
+  /* 把流式解析出的中间状态渲染到界面：评分/总评实时刷新、建议逐条冒出+打字 */
+  applyStreamingState(o, state, live){
+    // 评分一就绪就更新雷达图与维度（只更新一次）
+    if(state.scores && !live.scoresDone){
+      live.scoresDone=true;
+      const sc=state.scores;
+      o.scores=Object.assign({}, o.scores, sc);
+      this.drawRadar(o.scores);
+      this.animateNumber($('#rOverall'), o.scores.overall);
+      $('#rDims').innerHTML=live.dimMap.map(([n,k])=>'<div class="dim"><div class="dn">'+n+'</div><div class="dv">'+o.scores[k]+'</div></div>').join('');
+    }
+    // 总评实时刷新
+    if(state.summary){ $('#rVerdict').textContent=state.summary; }
+    // 建议逐条渲染
+    const tips=state.tips||[];
+    if(!tips.length) return;
+    const box=$('#rAdvice');
+    // 第一次有建议时清掉"思考中"占位
+    if(box.querySelector('.advice-thinking')) box.innerHTML='';
+
+    for(let i=0;i<tips.length;i++){
+      const t=tips[i];
+      let card=box.children[i];
+      if(!card){
+        card=document.createElement('div');
+        card.className='advice streaming-in';
+        card.innerHTML='<div class="idx">'+(i+1)+'</div><div class="body"><strong></strong><p></p></div>';
+        box.appendChild(card);
+      }
+      const strongEl=card.querySelector('strong');
+      const pEl=card.querySelector('p');
+      const titleHtml=escapeHtml(t.t||'');
+      if(strongEl.dataset.v!==titleHtml){ strongEl.innerHTML=titleHtml; strongEl.dataset.v=titleHtml; }
+      const descHtml=escapeHtml(t.d||'');
+      // 未完成的建议带打字光标
+      const withCaret = t.done ? descHtml : descHtml+'<span class="caret"></span>';
+      if(pEl.dataset.v!==withCaret){ pEl.innerHTML=withCaret; pEl.dataset.v=withCaret; }
+    }
+  },
+
+  /* 准备本次报告的记录对象（不自动落盘），保存与否交给用户在底部按钮决定 */
+  finalizeSave(o, sceneKey, sc, prompt, tips, set){
+    const rec={
+      id:'r'+Date.now(), scene:sceneKey, sceneName:sc.name, prompt,
+      transcript:o.transcript, chars:o.chars, fromPaste:!!o.fromPaste, durEst:o.durEst||null,
+      durationSec:o.durationSec, wpm:o.wpm,
+      fillerCount:o.fillerCount, pauseCount:o.pauseCount, speakRatio:o.speakRatio,
+      scores:o.scores, suggestions:tips, aiUsed:!!set.apiKey,
+      audioUrl:this._pendingAudioUrl||null,
+      createdAt:new Date().toISOString()
+    };
+    this.lastRecord=rec;
+    this._savedToHistory=false;
+    this._pendingAudioUrl=null;
+    this.setupDeepBtn(rec);
+    this.updateSaveHint();
+  },
+
+  /* 刷新保存提示：未保存时提醒用户，已保存时显示存放位置 */
+  updateSaveHint(){
+    const el=$('#rSaveHint'); if(!el) return;
+    if(this._savedToHistory){
+      el.className='save-hint saved';
+      el.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l5 5L20 7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+        +'已存入本机浏览器记录（localStorage），可在「查看进步曲线」里随时回看。如需文件副本，点「导出到文件」自选保存位置。';
+    }else{
+      el.className='save-hint';
+      el.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01" stroke-linecap="round"/></svg>'
+        +'本次报告尚未保存。点「保存本次报告」存入本机记录，或「导出到文件」自选位置另存为文件。';
+    }
+  },
+
+  /* 用户点击：把当前报告存入本机历史（localStorage） */
+  saveToHistory(){
+    const r=this.lastRecord; if(!r){ toast('暂无可保存的报告'); return; }
+    if(this._savedToHistory){ toast('本次报告已保存过'); return; }
+    Store.saveRecord(r);
+    this._savedToHistory=true;
+    this.updateSaveHint();
+    toast('报告已存入本机记录');
+  },
+
+  /* 用户点击：导出报告为文件，优先弹出系统"另存为"让用户自选路径 */
+  async exportToFile(){
+    const r=this.lastRecord; if(!r){ toast('暂无可导出的报告'); return; }
+    const s=r.scores;
+    const text='言之有镜 · 表达练习报告\n'
+      +'==============================\n'
+      +'场景：'+(r.sceneName||'表达')+'\n'
+      +'题目：'+(r.prompt||'—')+'\n'
+      +'时间：'+new Date(r.createdAt).toLocaleString()+'\n\n'
+      +'综合得分：'+s.overall+'/100\n'
+      +'流畅度 '+s.fluency+' ｜ 逻辑 '+s.logic+' ｜ 自信 '+s.confidence+' ｜ 简洁 '+s.concise+'\n'
+      +(r.fromPaste
+        ? '字数 '+(r.chars!=null?r.chars:charCount(r.transcript))+' 字 ｜ 口头禅 '+r.fillerCount+' 次 ｜ 断句 '+r.pauseCount+' 处 ｜ 建议口述时长 '+(r.durEst?spokenDur(r.durEst.lo)+' ~ '+spokenDur(r.durEst.hi):'—')+'\n\n'
+        : '语速 '+r.wpm+' 字/分 ｜ 口头禅 '+r.fillerCount+' 次 ｜ 停顿 '+r.pauseCount+' 次 ｜ 有效说话 '+r.speakRatio+'%\n\n')
+      +'【一句话总评】'+Analyzer.verdict({scores:s})+'\n\n'
+      +'【三条能落地的建议】\n'+(r.suggestions||[]).map((t,i)=>(i+1)+'. '+t.t+'\n   '+t.d).join('\n')+'\n\n'
+      +'【全文转写】\n'+r.transcript+'\n\n'
+      +'—— 由「言之有镜 SpeakMirror」生成\n';
+    const fname='言之有镜_'+(r.sceneName||'练习')+'_'+s.overall+'分_'+new Date(r.createdAt).toISOString().slice(0,10)+'.txt';
+
+    // 优先 File System Access API：弹出系统对话框，用户自选文件夹和文件名
+    if(window.showSaveFilePicker){
+      try{
+        const handle=await window.showSaveFilePicker({
+          suggestedName:fname,
+          types:[{description:'文本报告',accept:{'text/plain':['.txt']}}]
+        });
+        const w=await handle.createWritable();
+        await w.write(text); await w.close();
+        const saved=handle.name||fname;
+        const hint=$('#rSaveHint');
+        if(hint){
+          hint.className='save-hint saved';
+          hint.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l5 5L20 7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+            +'已导出为文件 <b>'+escapeHtml(saved)+'</b>，保存在你刚才选择的文件夹中。';
+        }
+        toast('已保存到你选择的位置');
+        return;
+      }catch(e){
+        if(e && e.name==='AbortError'){ toast('已取消保存'); return; }
+        // 其他异常则降级到普通下载
+      }
+    }
+
+    // 降级：普通下载，落到浏览器默认下载文件夹
+    try{
+      const blob=new Blob([text],{type:'text/plain;charset=utf-8'});
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a'); a.href=url; a.download=fname;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+      const hint=$('#rSaveHint');
+      if(hint){
+        hint.className='save-hint saved';
+        hint.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l5 5L20 7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+          +'已导出为 <b>'+escapeHtml(fname)+'</b>，保存在浏览器的默认下载文件夹（通常是「下载 / Downloads」）。';
+      }
+      toast('已导出，请到浏览器下载文件夹查看');
+    }catch(e){ toast('导出失败，请改用复制文案'); }
+  },
+
+  /* 设置深度分析按钮：有音频且有 Key 才可用 */
+  setupDeepBtn(rec){
+    const section=$('#deepSection');
+    const btn=$('#btnDeepAnalyze');
+    const result=$('#deepResult');
+    result.innerHTML='';
+    
+    if(!rec.audioUrl){
+      section.style.display='none';
+      return;
+    }
+    section.style.display='block';
+    
+    btn.disabled=false;
+    btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 5a5 5 0 0 1 5 5v6a5 5 0 0 1-10 0v-6a5 5 0 0 1 5-5zM8 12h6M12 12v6" stroke-linecap="round" stroke-linejoin="round"/></svg>深度分析（听原始音频）';
+    
+    btn.onclick=async()=>{
+      btn.disabled=true;
+      btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/></svg>正在分析音频…';
+      result.innerHTML='<div style="text-align:center;padding:1.5rem;color:var(--text-mute)">正在上传音频并请求 Qwen3-Omni 听觉分析，这可能需要 20-40 秒…</div>';
+      
+      const analysis=await this.deepAnalyze(rec.audioUrl, rec.transcript);
+      
+      if(analysis){
+        result.innerHTML='<div style="background:rgba(232,184,115,.08);border:1px solid rgba(232,184,115,.2);border-radius:8px;padding:1.2rem;line-height:1.8;color:var(--text)"><strong style="color:var(--gold);display:block;margin-bottom:0.6rem">🎤 多模态听觉分析</strong>'+escapeHtml(analysis)+'</div>';
+        btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 6L9 17l-5-5" stroke-linecap="round" stroke-linejoin="round"/></svg>已完成';
+      }else{
+        result.innerHTML='<div style="text-align:center;padding:1.5rem;color:var(--warm)">深度分析暂时不可用（模型超时或接口异常），已有的文本分析依然有效</div>';
+        btn.disabled=false;
+        btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 5a5 5 0 0 1 5 5v6a5 5 0 0 1-10 0v-6a5 5 0 0 1 5-5zM8 12h6M12 12v6" stroke-linecap="round" stroke-linejoin="round"/></svg>重试深度分析';
+      }
+    };
+  },
+
+  /* Qwen3-Omni 深度分析：听原始音频，流式显示点评文本或返回 null。支持用户API→内置API降级 */
+  async deepAnalyze(audioUrl, transcript){
+    // 先尝试用户 API
+    let cfg = LLM.getConfig(false);
+    let result = await this._deepAnalyzeWithConfig(audioUrl, transcript, cfg);
+    
+    if(!result && !cfg.isBuiltIn){
+      // 用户 API 失败，切换到内置 API
+      console.log('[DeepAnalyze] 用户 API 失败，切换到内置 API');
+      cfg = LLM.getConfig(true);
+      result = await this._deepAnalyzeWithConfig(audioUrl, transcript, cfg);
+    }
+    
+    return result;
+  },
+  
+  /* 内部方法：用指定配置执行深度分析 */
+  async _deepAnalyzeWithConfig(audioUrl, transcript, cfg){
+    try{
+      // 音频转 base64
+      const resp=await fetch(audioUrl);
+      const blob=await resp.blob();
+      const base64=await new Promise(r=>{
+        const reader=new FileReader();
+        reader.onload=()=>r(reader.result.split(',')[1]);
+        reader.readAsDataURL(blob);
+      });
+      
+      const sys='你是顶级口语教练。收到一段录音，直接听音频点评。'+
+        '重点：(1)语气自信或犹豫；(2)真实停顿(非文本)；(3)情绪感染力；(4)语调单调否。'+
+        '输出120字内专业点评，具体犀利。不重复文本分析的口头禅数。';
+      const user='转写供参考（但请听音频）：'+transcript.slice(0,500);
+      
+      const resultBox=$('#deepResult');
+      let streamText='';
+      
+      const content=await LLM.chatStream(
+        [{role:'system',content:sys},{role:'user',content:[
+          {type:'text',text:user},
+          {type:'audio_url',audio_url:{url:'data:audio/webm;base64,'+base64}}
+        ]}],
+        {
+          model:cfg.modelOmni, 
+          cfg,
+          temperature:0.7, 
+          maxTokens:400,
+          timeout:60000,
+          onChunk:(delta)=>{
+            streamText+=delta;
+            // 逐字显示深度分析
+            resultBox.innerHTML='<div style="background:rgba(232,184,115,.08);border:1px solid rgba(232,184,115,.2);border-radius:8px;padding:1.2rem;line-height:1.8;color:var(--text)"><strong style="color:var(--gold);display:block;margin-bottom:0.6rem">🎤 多模态听觉分析</strong>'+escapeHtml(streamText)+'</div>';
+          }
+        }
+      );
+      
+      return content ? content.trim() : null;
+    }catch(err){
+      console.error('Qwen3-Omni 深度分析失败:',err, cfg.isBuiltIn?'(内置API)':'(用户API)');
+      return null;
+    }
+  },
+
+  markTranscript(text){
+    if(!text) return '<span style="color:var(--text-mute)">（无内容）</span>';
+    const pos=Analyzer.countFillers(text).positions;
+    if(!pos.length) return escapeHtml(text);
+    let out='',cursor=0;
+    for(const p of pos){
+      if(p.index<cursor)continue;
+      out+=escapeHtml(text.slice(cursor,p.index));
+      out+='<mark>'+escapeHtml(text.slice(p.index,p.index+p.word.length))+'</mark>';
+      cursor=p.index+p.word.length;
+    }
+    out+=escapeHtml(text.slice(cursor));
+    return out;
+  },
+
+  renderAdvice(tips, isAI){
+    this._currentTips=tips;
+    const box=$('#rAdvice');
+    box.querySelector('.advice-thinking')?.remove();
+    // 若流式已铺好卡片，就地平滑收尾（去光标、补全文本），避免整体重绘的闪烁
+    const existing=box.querySelectorAll('.advice');
+    if(isAI && existing.length){
+      for(let i=0;i<tips.length;i++){
+        let card=existing[i];
+        if(!card){
+          card=document.createElement('div');
+          card.className='advice streaming-in';
+          card.innerHTML='<div class="idx">'+(i+1)+'</div><div class="body"><strong></strong><p></p></div>';
+          box.appendChild(card);
+        }
+        card.classList.remove('streaming-in');
+        const strongEl=card.querySelector('strong'), pEl=card.querySelector('p');
+        strongEl.innerHTML=escapeHtml(tips[i].t); strongEl.dataset.v=escapeHtml(tips[i].t);
+        pEl.innerHTML=escapeHtml(tips[i].d); pEl.dataset.v=escapeHtml(tips[i].d);
+      }
+      // 多出来的卡片删掉
+      for(let i=existing.length-1;i>=tips.length;i--) existing[i].remove();
+    } else {
+      box.innerHTML=tips.map((t,i)=>'<div class="advice"><div class="idx">'+(i+1)+'</div><div class="body"><strong>'+escapeHtml(t.t)+'</strong><p>'+escapeHtml(t.d)+'</p></div></div>').join('');
+    }
+    
+    $('#rAdviceSrc').innerHTML = isAI
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke-linecap="round"/><circle cx="12" cy="12" r="4"/></svg><span class="ai">由大模型生成 · 基于你的转写与指标</span>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18h6M10 22h4" stroke-linecap="round"/><path d="M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z" stroke-linecap="round" stroke-linejoin="round"/></svg>基于规则的本地分析';
+  },
+
+  /* DeepSeek 流式报告分析：逐字显示，返回 {tips, scores?, summary?}，失败返回 null */
+  /* 从未闭合的流式 JSON 文本里尽可能解析出已就绪的 scores / summary / tips。
+     返回 {scores?, summary?, tips:[{t,d,done}]}，供逐条动态渲染使用。 */
+  parsePartialAdvice(raw){
+    if(!raw) return null;
+    let s=raw.replace(/```json/gi,'').replace(/```/g,'');
+    const unesc=v=>v.replace(/\\"/g,'"').replace(/\\n/g,'\n').replace(/\\t/g,'\t').replace(/\\\\/g,'\\');
+    const out={tips:[]};
+
+    // scores：必须四项齐全且对象已闭合
+    const sm=s.match(/"scores"\s*:\s*\{([^}]*)\}/);
+    if(sm){
+      const pick=k=>{ const m=sm[1].match(new RegExp('"'+k+'"\\s*:\\s*(\\d+)')); return m?parseInt(m[1],10):null; };
+      const f=pick('fluency'),l=pick('logic'),c=pick('confidence'),co=pick('concise');
+      if([f,l,c,co].every(v=>v!=null)){
+        const cl=v=>clamp(Math.round(v),20,100);
+        out.scores={fluency:cl(f),logic:cl(l),confidence:cl(c),concise:cl(co)};
+        out.scores.overall=Math.round(out.scores.fluency*0.3+out.scores.logic*0.25+out.scores.confidence*0.25+out.scores.concise*0.2);
+      }
+    }
+
+    // summary：只有等到收尾引号才算定稿，否则边收边显示
+    const sum=s.match(/"summary"\s*:\s*"((?:[^"\\]|\\.)*)("?)/);
+    if(sum && sum[1]) out.summary=unesc(sum[1]).slice(0,40);
+
+    // tips：定位数组起点，逐个对象扫描，闭合的标 done，最后一个未闭合的也尽量取出 t/d
+    const ti=s.indexOf('"tips"');
+    if(ti>=0){
+      const lb=s.indexOf('[',ti);
+      if(lb>=0){
+        let i=lb+1, depth=0, objStart=-1, inStr=false, esc=false;
+        const segs=[]; // {text, closed}
+        for(;i<s.length;i++){
+          const ch=s[i];
+          if(inStr){
+            if(esc){esc=false;}
+            else if(ch==='\\'){esc=true;}
+            else if(ch==='"'){inStr=false;}
+            continue;
+          }
+          if(ch==='"'){inStr=true;continue;}
+          if(ch==='{'){ if(depth===0) objStart=i; depth++; continue; }
+          if(ch==='}'){ depth--; if(depth===0 && objStart>=0){ segs.push({text:s.slice(objStart,i+1),closed:true}); objStart=-1; } continue; }
+          if(ch===']' && depth===0) break;
+        }
+        // 尾部还有一个没闭合的对象
+        if(objStart>=0 && depth>0) segs.push({text:s.slice(objStart),closed:false});
+        for(const seg of segs){
+          const mt=seg.text.match(/"t"\s*:\s*"((?:[^"\\]|\\.)*)("?)/);
+          const md=seg.text.match(/"d"\s*:\s*"((?:[^"\\]|\\.)*)("?)/);
+          const t=mt?unesc(mt[1]):'';
+          const d=md?unesc(md[1]):'';
+          if(!t && !d) continue;
+          out.tips.push({t:t.slice(0,16),d,done:seg.closed});
+        }
+        out.tips=out.tips.slice(0,3);
+      }
+    }
+    return out;
+  },
+
+  async fetchAIStream(o, sceneName, prompt, cfg, onPartial){
+    const sys='你是顶级中文口语表达教练。仔细分析用户的转写文本与指标，针对他的实际问题给出具体建议。'+
+      '要求：'+
+      '(1) 四维打分（0-100整数）：fluency流畅度、logic逻辑、confidence自信、concise简洁；'+
+      '(2) 一句话总评summary（≤20字，犀利直接，基于实际内容）；'+
+      '(3) 恰好3条具体建议。每条必须：①引用他说的原话片段（带引号）；②指出具体问题；③给出可操作的改进方法。'+
+      '例如："开头说了\'嗯，那个，然后\'连用三次，让听众失去耐心。试着先在心里组织好第一句再开口。"'+
+      '禁止空话套话，禁止"继续加油""你很棒"。每个建议必须不同，针对不同维度（如开头/逻辑结构/口头禅/停顿/结尾）。'+
+      '请按 scores、summary、tips 的顺序输出，便于逐条呈现。'+
+      '严格输出JSON：{"scores":{"fluency":N,"logic":N,"confidence":N,"concise":N},"summary":"...","tips":[{"t":"标题≤12字","d":"建议40-80字，含引号原话"},...]}';
+    
+    const dataLine = o.fromPaste
+      ? '【输入方式】粘贴文本（无录音，故无语速/停顿/说话占比等口语节奏指标，请勿据此评价语速快慢）\n【数据】字数'+o.chars+'字、口头禅'+o.fillerCount+'次（明细：'+JSON.stringify(o.fillerDetail)+'）、断句'+o.pauseCount+'处、建议口述时长'+spokenDur(o.durEst.lo)+'到'+spokenDur(o.durEst.hi)
+      : '【数据】时长'+o.durationSec+'秒、语速'+o.wpm+'字/分、口头禅'+o.fillerCount+'次（明细：'+JSON.stringify(o.fillerDetail)+'）、停顿'+o.pauseCount+'次、说话占比'+o.speakRatio+'%';
+    const user='【场景】'+sceneName+'\n【题目】'+prompt+'\n'+dataLine+'\n【规则初评】流畅'+o.scores.fluency+'、逻辑'+o.scores.logic+'、自信'+o.scores.confidence+'、简洁'+o.scores.concise+'\n【转写全文】\n'+o.transcript.slice(0,800)+'\n\n请基于转写全文和数据，给出3条不同角度的具体建议，每条都要引用原话。';
+    
+    let streamText='';
+    
+    const content=await LLM.chatStream(
+      [{role:'system',content:sys},{role:'user',content:user}],
+      {
+        model:cfg.modelChat, 
+        cfg,
+        temperature:0.7,  // 从 0.6 提高到 0.7，增加创造性
+        maxTokens:1000,   // 从 800 提高到 1000，给更详细的建议留空间
+        timeout:40000,
+        onChunk:(delta)=>{
+          streamText+=delta;
+          // 边收边解析，驱动界面逐条动态输出
+          if(onPartial){
+            try{ const st=this.parsePartialAdvice(streamText); if(st) onPartial(st); }catch(e){}
+          }
+        }
+      }
+    );
+    
+    const data=LLM.parseJSON(content);
+    if(!content){ console.warn('[SpeakMirror] 模型无返回内容(content为空)'); return null; }
+    if(!data){ console.warn('[SpeakMirror] JSON解析失败，原始返回：', content.slice(0,200)); return null; }
+    
+    let tips = Array.isArray(data) ? data : data.tips;
+    if(!Array.isArray(tips) || !tips.length){ console.warn('[SpeakMirror] 返回里没有有效tips'); return null; }
+    
+    tips = tips.slice(0,3).map(x=>({t:String(x.t||x.title||'建议'),d:String(x.d||x.desc||x.content||'')}));
+    const out={tips};
+    
+    if(data && data.scores){
+      const sc=data.scores; const cl=v=>clamp(Math.round(Number(v)),20,100);
+      if([sc.fluency,sc.logic,sc.confidence,sc.concise].every(v=>v!=null && !isNaN(v))){
+        out.scores={ fluency:cl(sc.fluency), logic:cl(sc.logic), confidence:cl(sc.confidence), concise:cl(sc.concise) };
+        out.scores.overall=Math.round(out.scores.fluency*0.3+out.scores.logic*0.25+out.scores.confidence*0.25+out.scores.concise*0.2);
+      }
+    }
+    if(data && data.summary) out.summary=String(data.summary).slice(0,40);
+    
+    return out;
+  },
+
+  /* DeepSeek 非流式报告分析（保留作为备用）：返回 {tips, scores?, summary?}；任何失败返回 null 由调用方回退规则 */
+  async fetchAI(o, sceneName, prompt, set){
+    const sys='你是一位顶级的中文口语表达教练。请基于用户这次练习的转写文本与统计指标，输出一份点评。'+
+      '要求：(1) 对四个维度打分（0-100 整数）：流畅度 fluency、逻辑 logic、自信 confidence、简洁 concise；'+
+      '(2) 给一句话总评 summary（≤24字，犀利、不空洞）；'+
+      '(3) 给恰好3条【具体、可落地】的改进建议，每条要引用具体数据或文本片段，'+
+      '例如"开头20秒说了4次\'然后\'，试着用停顿代替"。严禁"继续加油""你很棒"这类废话。'+
+      '严格只输出 JSON，格式：{"scores":{"fluency":N,"logic":N,"confidence":N,"concise":N},"summary":"...","tips":[{"t":"标题(≤14字)","d":"建议(40-80字)"},...]}，不要任何额外文字。';
+    const user='场景：'+sceneName+'\n题目：'+prompt+'\n时长：'+o.durationSec+'秒\n语速：'+o.wpm+'字/分\n口头禅总数：'+o.fillerCount+'（明细：'+JSON.stringify(o.fillerDetail)+'）\n停顿次数：'+o.pauseCount+'\n有效说话占比：'+o.speakRatio+'%\n规则初评：流畅'+o.scores.fluency+' 逻辑'+o.scores.logic+' 自信'+o.scores.confidence+' 简洁'+o.scores.concise+'\n转写全文：'+o.transcript;
+    const content=await LLM.chat(
+      [{role:'system',content:sys},{role:'user',content:user}],
+      {model:set.modelChat||DEFAULT_CFG.modelChat, temperature:0.6, timeout:30000}
+    );
+    const data=LLM.parseJSON(content);
+    if(!data) return null;
+    // 兼容模型直接返回数组（只有 tips）的情况
+    let tips = Array.isArray(data) ? data : data.tips;
+    if(!Array.isArray(tips) || !tips.length) return null;
+    tips = tips.slice(0,3).map(x=>({t:String(x.t||x.title||'建议'),d:String(x.d||x.desc||x.content||'')}));
+    const out={tips};
+    if(data && data.scores){
+      const sc=data.scores; const cl=v=>clamp(Math.round(Number(v)),20,100);
+      if([sc.fluency,sc.logic,sc.confidence,sc.concise].every(v=>v!=null && !isNaN(v))){
+        out.scores={ fluency:cl(sc.fluency), logic:cl(sc.logic), confidence:cl(sc.confidence), concise:cl(sc.concise) };
+        out.scores.overall=Math.round(out.scores.fluency*0.3+out.scores.logic*0.25+out.scores.confidence*0.25+out.scores.concise*0.2);
+      }
+    }
+    if(data && data.summary) out.summary=String(data.summary).slice(0,40);
+    return out;
+  },
+
+  drawRadar(scores){
+    const ctx=$('#radarChart').getContext('2d');
+    if(this.radarChart) this.radarChart.destroy();
+    this.radarChart=new Chart(ctx,{
+      type:'radar',
+      data:{ labels:['流畅度','逻辑','自信','简洁'],
+        datasets:[{ data:[scores.fluency,scores.logic,scores.confidence,scores.concise],
+          backgroundColor:'rgba(232,184,115,.18)', borderColor:'#e8b873', borderWidth:2,
+          pointBackgroundColor:'#f0cf9a', pointBorderColor:'#e89b6b', pointRadius:4, pointHoverRadius:6 }]},
+      options:{ responsive:true, maintainAspectRatio:false,
+        plugins:{legend:{display:false}, tooltip:{enabled:true,backgroundColor:'#1c2538',titleColor:'#e8b873',bodyColor:'#eef2f8'}},
+        scales:{ r:{ min:0,max:100, ticks:{display:false,stepSize:25},
+          grid:{color:'rgba(255,255,255,.1)'}, angleLines:{color:'rgba(255,255,255,.12)'},
+          pointLabels:{color:'#c7d0e0',font:{size:14,family:"'Noto Sans SC'"}} } },
+        animation:{duration:900,easing:'easeOutQuart'} }
+    });
+  },
+
+  animateNumber(el,target){
+    let start=0; const dur=900, t0=performance.now();
+    function step(now){
+      const p=clamp((now-t0)/dur,0,1);
+      el.textContent=Math.round(start+(target-start)*(1-Math.pow(1-p,3)));
+      if(p<1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  },
+
+  showRecord(rec){
+    const o={
+      transcript:rec.transcript, durationSec:rec.durationSec, wpm:rec.wpm,
+      fillerCount:rec.fillerCount, pauseCount:rec.pauseCount, speakRatio:rec.speakRatio,
+      scores:rec.scores
+    };
+    $('#rMeta').textContent=(rec.sceneName||'练习')+' · '+new Date(rec.createdAt).toLocaleString('zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'});
+    $('#rVerdict').textContent=Analyzer.verdict({scores:rec.scores});
+    const dimMap=[['流畅度','fluency'],['逻辑','logic'],['自信','confidence'],['简洁','concise']];
+    $('#rDims').innerHTML=dimMap.map(([n,k])=>'<div class="dim"><div class="dn">'+n+'</div><div class="dv">'+rec.scores[k]+'</div></div>').join('');
+    $('#rStats').innerHTML=(rec.fromPaste ? [['字数',(rec.chars!=null?rec.chars:charCount(rec.transcript))+' <small>字</small>'],['建议时长',(rec.durEst?spokenDur(rec.durEst.lo)+'<small> ~ </small>'+spokenDur(rec.durEst.hi):'—')],['口头禅',rec.fillerCount+' <small>次</small>'],['断句',rec.pauseCount+' <small>处</small>']] : [['时长',fmtTime(rec.durationSec)],['语速',rec.wpm+' <small>字/分</small>'],['口头禅',rec.fillerCount+' <small>次</small>'],['有效说话',rec.speakRatio+' <small>%</small>']]).map(([l,v])=>'<div class="stat"><div class="sl">'+l+'</div><div class="sv">'+v+'</div></div>').join('');
+    $('#rTranscript').innerHTML=this.markTranscript(rec.transcript);
+    this.renderAdvice(rec.suggestions||[], rec.aiUsed);
+    this.lastRecord=rec;
+    this._savedToHistory=true; // 来自历史记录，已在本机
+    this.updateSaveHint();
+    App.go('report');
+    this.drawRadar(rec.scores);
+    this.animateNumber($('#rOverall'),rec.scores.overall);
+  },
+
+  /* 复制成绩文案到剪贴板 */
+  async shareText(){
+    const r=this.lastRecord; if(!r){ toast('暂无可分享的报告'); return; }
+    const s=r.scores;
+    const txt='我用「言之有镜」练了一次'+(r.sceneName||'表达')+'：\n'
+      +'综合 '+s.overall+'/100 ｜ 流畅'+s.fluency+' 逻辑'+s.logic+' 自信'+s.confidence+' 简洁'+s.concise+'\n'
+      +(r.fromPaste
+        ? '字数 '+(r.chars!=null?r.chars:charCount(r.transcript))+' 字 ｜ 口头禅 '+r.fillerCount+' 次 ｜ 建议口述 '+(r.durEst?spokenDur(r.durEst.lo)+'~'+spokenDur(r.durEst.hi):'—')+'\n'
+        : '语速 '+r.wpm+' 字/分 ｜ 口头禅 '+r.fillerCount+' 次 ｜ 有效说话 '+r.speakRatio+'%\n')
+      +'「'+Analyzer.verdict({scores:s})+'」—— 一面照见表达的镜子 SpeakMirror';
+    try{
+      await navigator.clipboard.writeText(txt);
+      toast('成绩文案已复制，去粘贴分享吧');
+    }catch(e){
+      // 降级：用文本域选中复制
+      const ta=document.createElement('textarea'); ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.select();
+      try{ document.execCommand('copy'); toast('成绩文案已复制'); }catch(_){ toast('复制失败，请手动截图'); }
+      document.body.removeChild(ta);
+    }
+  },
+
+  /* 自绘一张精美分享卡并下载 PNG（不依赖外部库，永远可跑） */
+  shareImage(){
+    const r=this.lastRecord; if(!r){ toast('暂无可分享的报告'); return; }
+    const s=r.scores;
+    const W=1080, H=1350, dpr=2;
+    const cv=document.createElement('canvas'); cv.width=W*dpr; cv.height=H*dpr;
+    const x=cv.getContext('2d'); x.scale(dpr,dpr);
+    // 背景
+    const bg=x.createLinearGradient(0,0,W,H);
+    bg.addColorStop(0,'#0c1018'); bg.addColorStop(1,'#161d2d');
+    x.fillStyle=bg; x.fillRect(0,0,W,H);
+    // 暖金光晕
+    const glow=x.createRadialGradient(W*0.8,120,0,W*0.8,120,520);
+    glow.addColorStop(0,'rgba(232,184,115,.16)'); glow.addColorStop(1,'rgba(232,184,115,0)');
+    x.fillStyle=glow; x.fillRect(0,0,W,H);
+    const cx=W/2;
+    x.textAlign='center';
+    // 品牌
+    x.fillStyle='#e8b873'; x.font='600 30px "Noto Sans SC",sans-serif';
+    x.fillText('言之有镜 · SpeakMirror', cx, 100);
+    x.fillStyle='#6b7589'; x.font='400 22px "Noto Sans SC",sans-serif';
+    x.fillText('一面照见表达的镜子', cx, 140);
+    // 场景
+    x.fillStyle='#9aa6bd'; x.font='500 28px "Noto Sans SC",sans-serif';
+    x.fillText(r.sceneName||'表达练习', cx, 230);
+    // 大分
+    const grad=x.createLinearGradient(cx-120,0,cx+120,0);
+    grad.addColorStop(0,'#f0cf9a'); grad.addColorStop(1,'#e89b6b');
+    x.fillStyle=grad; x.font='900 200px "Noto Serif SC",serif';
+    x.fillText(String(s.overall), cx, 470);
+    x.fillStyle='#6b7589'; x.font='400 30px "Noto Sans SC",sans-serif';
+    x.fillText('综合得分 / 100', cx, 520);
+    // 评语
+    x.fillStyle='#e8b873'; x.font='italic 700 34px "Noto Serif SC",serif';
+    x.fillText('「'+Analyzer.verdict({scores:s})+'」', cx, 590);
+    // 四维条
+    const dims=[['流畅度',s.fluency],['逻辑',s.logic],['自信',s.confidence],['简洁',s.concise]];
+    let dy=680; const barW=620, barX=cx-barW/2;
+    x.textAlign='left';
+    for(const [n,v] of dims){
+      x.fillStyle='#c7d0e0'; x.font='500 26px "Noto Sans SC",sans-serif';
+      x.fillText(n, barX, dy);
+      x.fillStyle='#e8b873'; x.textAlign='right'; x.fillText(String(v), barX+barW, dy);
+      x.textAlign='left';
+      // 轨道
+      x.fillStyle='rgba(255,255,255,.08)'; this.rr(x,barX,dy+16,barW,12,6); x.fill();
+      x.fillStyle=grad; this.rr(x,barX,dy+16,barW*v/100,12,6); x.fill();
+      dy+=80;
+    }
+    // 关键指标
+    x.textAlign='center';
+    const stats=r.fromPaste
+      ? [['字数',(r.chars!=null?r.chars:charCount(r.transcript)),'字'],['口头禅',r.fillerCount,'次'],['建议口述',(r.durEst?spokenDur(r.durEst.lo)+'~'+spokenDur(r.durEst.hi):'—'),'']]
+      : [['语速',r.wpm,'字/分'],['口头禅',r.fillerCount,'次'],['有效说话',r.speakRatio,'%']];
+    const sw=W/3;
+    stats.forEach((st,i)=>{
+      const sx=sw*i+sw/2;
+      x.fillStyle='#f0cf9a';
+      const big=String(st[1]); x.font=(big.length>6?'700 34px':'700 56px')+' "Noto Sans SC",sans-serif';
+      x.fillText(big, sx, 1120);
+      x.fillStyle='#9aa6bd'; x.font='400 24px "Noto Sans SC",sans-serif';
+      x.fillText(st[2]?st[0]+' ('+st[2]+')':st[0], sx, 1160);
+    });
+    // 分隔线 + 隐私脚注
+    x.strokeStyle='rgba(255,255,255,.08)'; x.lineWidth=1;
+    x.beginPath(); x.moveTo(120,1230); x.lineTo(W-120,1230); x.stroke();
+    x.fillStyle='#6b7589'; x.font='400 22px "Noto Sans SC",sans-serif';
+    x.fillText('AI 口语表达教练 · 打开即用', cx, 1280);
+    // 导出
+    try{
+      const url=cv.toDataURL('image/png');
+      const a=document.createElement('a');
+      a.href=url; a.download='言之有镜_'+(r.sceneName||'练习')+'_'+s.overall+'分.png';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      toast('分享卡片已保存，可发朋友圈啦');
+    }catch(e){ toast('导出失败，可改用复制文案'); }
+  },
+
+  /* 圆角矩形路径 */
+  rr(x,a,b,w,h,r){ x.beginPath(); x.moveTo(a+r,b); x.arcTo(a+w,b,a+w,b+h,r); x.arcTo(a+w,b+h,a,b+h,r); x.arcTo(a,b+h,a,b,r); x.arcTo(a,b,a+w,b,r); x.closePath(); }
+};
+
+/* ============================================================
+   History：历史记录 + 进步曲线
+   ============================================================ */
+const History = {
+  curve:null,
+  render(){
+    const recs=Store.records().slice().reverse();
+    const body=$('#historyBody');
+    if(!recs.length){
+      body.innerHTML='<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 4v4h4M12 8v4l3 2" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>还没有练习记录</h3><p>完成第一次练习，这里就会出现你的进步曲线。</p><button class="btn btn-primary" onclick="App.go(\'home\')">开始第一次练习</button></div>';
+      return;
+    }
+    const asc=recs.slice().reverse();
+    let html='';
+    if(asc.length>=1){
+      html+='<div class="progress-panel"><h3>进步曲线</h3><div class="sub">综合得分随练习次数的变化 · 共 '+asc.length+' 次练习</div><div class="curve-box"><canvas id="curveChart"></canvas></div></div>';
+    }
+    html+='<div class="records">'+recs.map(r=>this.card(r)).join('')+'</div>';
+    body.innerHTML=html;
+    if(asc.length>=1) this.drawCurve(asc);
+  },
+
+  card(r){
+    const sc=SCENES[r.scene]||{icon:'',name:r.sceneName||'练习'};
+    const date=new Date(r.createdAt).toLocaleDateString('zh-CN',{month:'2-digit',day:'2-digit'})+' '+new Date(r.createdAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
+    return '<div class="rec-card" onclick="History.open(\''+r.id+'\')">'
+      +'<button class="del" onclick="event.stopPropagation();History.del(\''+r.id+'\')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M6 6l1 14a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-14" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
+      +'<div class="top"><span class="scn">'+(sc.icon||'')+(r.sceneName||sc.name)+'</span><span class="date">'+date+'</span></div>'
+      +'<div class="score">'+r.scores.overall+'<small>/100</small></div>'
+      +'<div class="mini">'+(r.fromPaste
+        ? '<span>字数 <b>'+(r.chars!=null?r.chars:charCount(r.transcript))+'</b></span><span>口头禅 <b>'+r.fillerCount+'</b></span><span>口述 <b>'+(r.durEst?spokenDur(r.durEst.lo)+'~'+spokenDur(r.durEst.hi):'—')+'</b></span>'
+        : '<span>语速 <b>'+r.wpm+'</b></span><span>口头禅 <b>'+r.fillerCount+'</b></span><span>有效 <b>'+r.speakRatio+'%</b></span>')+'</div>'
+      +'</div>';
+  },
+
+  open(id){ const r=Store.records().find(x=>x.id===id); if(r) Report.showRecord(r); },
+  del(id){ Store.removeRecord(id); toast('已删除这条记录'); this.render(); },
+
+  drawCurve(asc){
+    const ctx=$('#curveChart').getContext('2d');
+    if(this.curve) this.curve.destroy();
+    const grad=ctx.createLinearGradient(0,0,0,260);
+    grad.addColorStop(0,'rgba(232,184,115,.35)'); grad.addColorStop(1,'rgba(232,184,115,0)');
+    this.curve=new Chart(ctx,{
+      type:'line',
+      data:{ labels:asc.map((r,i)=>'第'+(i+1)+'次'),
+        datasets:[{ data:asc.map(r=>r.scores.overall), label:'综合分',
+          borderColor:'#e8b873', borderWidth:3, backgroundColor:grad, fill:true, tension:.4,
+          pointBackgroundColor:'#f0cf9a', pointBorderColor:'#e89b6b', pointRadius:5, pointHoverRadius:7 }]},
+      options:{ responsive:true, maintainAspectRatio:false,
+        plugins:{legend:{display:false}, tooltip:{backgroundColor:'#1c2538',titleColor:'#e8b873',bodyColor:'#eef2f8',
+          callbacks:{afterLabel:(c)=>{const r=asc[c.dataIndex];const head=r.fromPaste?('字数 '+(r.chars!=null?r.chars:charCount(r.transcript))):('语速 '+r.wpm);return [head+' · 口头禅 '+r.fillerCount, r.sceneName||''];}}}},
+        scales:{ y:{min:0,max:100, grid:{color:'rgba(255,255,255,.07)'}, ticks:{color:'#6b7589',stepSize:25}},
+          x:{grid:{display:false}, ticks:{color:'#9aa6bd'}} },
+        animation:{duration:1000} }
+    });
+  }
+};
+
+/* ============================================================
+   初始化
+   ============================================================ */
+(function init(){
+  // 渲染场景卡片
+  $('#scenes').innerHTML=Object.entries(SCENES).map(([k,sc])=>
+    '<div class="scene-card" onclick="Practice.enter(\''+k+'\')">'
+    +'<div class="ic">'+sc.icon+'</div>'
+    +'<h3>'+sc.name+'</h3><p>'+sc.desc+'</p>'
+    +'<span class="go">开始练习 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
+    +'</div>').join('');
+
+  // 再练一次
+  $('#btnRetry').onclick=()=>{ if(Practice.sceneKey) Practice.enter(Practice.sceneKey); else App.go('home'); };
+
+  // 报告分享
+  $('#btnShareImg').onclick=()=>Report.shareImage();
+  $('#btnShareText').onclick=()=>Report.shareText();
+  // 报告保存：是否保存由用户决定，并支持自选导出位置
+  $('#btnSaveHistory').onclick=()=>Report.saveToHistory();
+  $('#btnExportFile').onclick=()=>Report.exportToFile();
+
+  // 一键体验示例报告（待提升样本：展示识别能力）
+  const demoBad=$('#btnDemoBad');
+  if(demoBad) demoBad.onclick=()=>{
+    const sample='嗯，那个，大家好，我先就是说一下啊。然后我这个人呢，就是，怎么说呢，然后我做过一些项目，然后那个项目嗯反正就是还可以吧。然后我觉得就是说，那个，我可能比较适合这个，嗯，然后就是我也不太确定，然后那个，反正就是这样，嗯，谢谢。';
+    Practice.sceneKey='interview'; Practice.prompt='用一分钟介绍你自己，让面试官记住你。';
+    const o=Analyzer.analyze(sample, 22, {pauseCount:7, speakRatio:61});
+    const sc=SCENES.interview;
+    const dimMap=[['流畅度','fluency'],['逻辑','logic'],['自信','confidence'],['简洁','concise']];
+    App.go('report');
+    $('#rMeta').textContent=sc.name+' · 示例报告';
+    $('#rDims').innerHTML=dimMap.map(([n,k])=>'<div class="dim"><div class="dn">'+n+'</div><div class="dv">'+o.scores[k]+'</div></div>').join('');
+    $('#rStats').innerHTML=[['时长',fmtTime(o.durationSec)],['语速',o.wpm+' <small>字/分</small>'],['口头禅',o.fillerCount+' <small>次</small>'],['有效说话',o.speakRatio+' <small>%</small>']].map(([l,v])=>'<div class="stat"><div class="sl">'+l+'</div><div class="sv">'+v+'</div></div>').join('');
+    $('#rTranscript').innerHTML=Report.markTranscript(o.transcript);
+    Report.drawRadar(o.scores);
+    Report.animateNumber($('#rOverall'), o.scores.overall);
+    $('#rVerdict').textContent='这是一份典型的待提升样本：信息能听懂，但口头禅偏多，表达重心不够集中。';
+    const tips=[
+      {t:'先把第一句话变成清楚结论',d:'开头的「嗯，那个，大家好，我先就是说一下啊」会消耗听众耐心。可以直接改成：「您好，我想用三个关键词介绍自己：执行力、学习快、能复盘。」'},
+      {t:'压缩反复出现的口头禅',d:'这段里多次出现「然后」「那个」「就是」，会让表达显得犹豫。练习时先允许停顿一秒，再说下一句，不要用口头禅填空。'},
+      {t:'把模糊评价换成具体证据',d:'「做过一些项目」「还可以吧」太泛。建议补一个具体例子，比如：「我参与过校园活动报名系统，负责流程梳理和页面联调，最终让报名统计更清楚。」'}
+    ];
+    Report.renderAdvice(tips, false);
+    $('#rAdviceSrc').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18h6M10 22h4" stroke-linecap="round"/><path d="M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z" stroke-linecap="round" stroke-linejoin="round"/></svg>示例报告 · 预设建议';
+    Report.finalizeSave(o, 'interview', sc, Practice.prompt, tips, {isBuiltIn:false,aiUsed:false});
+  };
+
+  // 点击遮罩关闭设置
+  $('#settingsModal').addEventListener('click',e=>{ if(e.target.id==='settingsModal') App.closeSettings(); });
+  // Esc 关闭
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape') App.closeSettings(); });
+})();
+</script>
+</body>
+</html>
